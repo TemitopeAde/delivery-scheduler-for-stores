@@ -22,7 +22,9 @@ export interface CheckoutLog {
   purchaseFlowId: string;
   source: string;
   reservationId: string;
+  orderId: string;
   errorCode: string;
+  errorMessage: string;
   createdAt: string;
 }
 

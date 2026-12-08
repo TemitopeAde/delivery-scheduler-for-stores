@@ -23,7 +23,9 @@ function toLog(item: LogItem) {
     purchaseFlowId: str(item.purchaseFlowId),
     source: str(item.source),
     reservationId: str(item.reservationId),
+    orderId: str(item.orderId),
     errorCode: str(item.errorCode),
+    errorMessage: str(item.errorMessage),
     createdAt: toDate(item.createdAt)?.toISOString() ?? '',
   };
 }
@@ -39,16 +41,18 @@ export const GET: APIRoute = handler('dashboard', 'logs.list', async (request) =
         .or(dataItems.filter().contains('outcome', search))
         .or(dataItems.filter().contains('reason', search))
         .or(dataItems.filter().contains('errorCode', search))
+        .or(dataItems.filter().contains('errorMessage', search))
         .or(dataItems.filter().contains('requestId', search))
         .or(dataItems.filter().contains('purchaseFlowId', search))
-        .or(dataItems.filter().contains('reservationId', search));
+        .or(dataItems.filter().contains('reservationId', search))
+        .or(dataItems.filter().contains('orderId', search));
       query = query.and(matches);
     }
     return query
       .descending('createdAt')
       .skip(cursor)
       .limit(limit + 1)
-      .fields('_id', 'operation', 'outcome', 'reason', 'requestId', 'purchaseFlowId', 'source', 'reservationId', 'errorCode', 'createdAt')
+      .fields('_id', 'operation', 'outcome', 'reason', 'requestId', 'purchaseFlowId', 'source', 'reservationId', 'orderId', 'errorCode', 'errorMessage', 'createdAt')
       .find();
   });
   const hasNext = result.items.length > limit;

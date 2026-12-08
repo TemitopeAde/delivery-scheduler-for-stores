@@ -1,7 +1,8 @@
 import type { orders } from '@wix/ecom';
 import { orders as ordersApi } from '@wix/ecom';
 import { auth } from '@wix/essentials';
-import { APP_NAMESPACE } from '../constants';
+import { items as dataItems } from '@wix/data';
+import { APP_NAMESPACE, COLLECTIONS } from '../constants';
 import { EVENT_MAX_ATTEMPTS } from '../constants';
 import { MERCHANT_SCHEDULE_STATUSES, type ScheduleStatus } from '../schemas';
 import { getLogEntry, logIdFor, saveLogEntry, type EventLogEntry, type ProcessingStatus } from './event-log-repo';
@@ -22,6 +23,34 @@ interface SyncOutcome {
 
 const MERCHANT_OWNED = new Set<ScheduleStatus>(MERCHANT_SCHEDULE_STATUSES);
 const elevatedUpdateOrder = auth.elevate(ordersApi.updateOrder);
+const elevatedInsertLog = auth.elevate(dataItems.insert);
+
+async function recordOrderUpdateLog(entry: {
+  outcome: 'success' | 'error';
+  reason: string;
+  orderId: string;
+  error?: unknown;
+}): Promise<void> {
+  try {
+    const error = entry.error;
+    const details = error && typeof error === 'object' ? error as Record<string, unknown> : {};
+    await elevatedInsertLog(COLLECTIONS.logs, {
+      operation: 'order.schedule_fields_update',
+      outcome: entry.outcome,
+      reason: entry.reason,
+      orderId: entry.orderId,
+      requestId: typeof details.requestId === 'string' ? details.requestId : null,
+      purchaseFlowId: null,
+      source: 'ORDER_EVENT',
+      reservationId: null,
+      errorCode: entry.error ? log.errorCode(entry.error) : null,
+      errorMessage: entry.error instanceof Error ? entry.error.message.slice(0, 500) : null,
+      createdAt: new Date(),
+    });
+  } catch (error) {
+    log.error('order.schedule_fields_log_write_failed', error, { orderId: entry.orderId });
+  }
+}
 
 /** Copies the confirmed schedule into the app's Wix Order schema plugin fields. */
 export async function writeScheduleToWixOrder(order: orders.Order, schedule: ScheduledOrder): Promise<void> {
@@ -50,11 +79,13 @@ export async function writeScheduleToWixOrder(order: orders.Order, schedule: Sch
       },
     });
     log.info('order.schedule_fields_updated', { orderId: schedule.orderId });
+    await recordOrderUpdateLog({ outcome: 'success', reason: 'schedule_fields_updated', orderId: schedule.orderId });
   } catch (error) {
     // Order processing must remain successful if Wix has not yet published the
     // app schema or its Manage Orders permission is missing. Later order events
     // and the app's own scheduled-order record remain available for recovery.
     log.error('order.schedule_fields_update_failed', error, { orderId: schedule.orderId });
+    await recordOrderUpdateLog({ outcome: 'error', reason: 'schedule_fields_update_failed', orderId: schedule.orderId, error });
   }
 }
 

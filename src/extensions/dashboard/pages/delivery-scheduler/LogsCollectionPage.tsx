@@ -88,10 +88,22 @@ export const LogsCollectionPage = () => {
               render: (item) => item.reason || '—',
             },
             {
+              id: 'orderId',
+              title: 'Order ID',
+              width: '220px',
+              render: (item) => item.orderId || '—',
+            },
+            {
               id: 'errorCode',
               title: t('logs.colError'),
               width: '150px',
               render: (item) => item.errorCode || '—',
+            },
+            {
+              id: 'errorMessage',
+              title: 'Error details',
+              width: '260px',
+              render: (item) => item.errorMessage || '—',
             },
             {
               id: 'requestId',
