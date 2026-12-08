@@ -4,7 +4,7 @@ import type { Settings } from '../lib/schemas';
 import type { WidgetPayload } from '../lib/server/widget-config';
 import { addDays, wallClockAt } from '../lib/time/zoned';
 import { renderWidget, type ViewModel } from './render';
-import { WIDGET_CSS } from './styles';
+import { WIDGET_CSS, ensureWidgetFont } from './styles';
 
 /** A realistic, data-free rendering of the customer widget for the settings preview and the editor. */
 export function previewPayload(settings: Settings, locale: string): WidgetPayload {
@@ -69,5 +69,6 @@ export function renderPreviewHtml(settings: Settings, locale: string): string {
     compact: false,
     brand: null,
   };
-  return `<style>${WIDGET_CSS.replace(':host{display:block}', '')}</style>${renderWidget(vm)}`;
+  ensureWidgetFont(settings.appearance.fontFamily);
+  return `<style>${WIDGET_CSS.replace(':host{display:block;min-width:0}', '')}</style>${renderWidget(vm)}`;
 }

@@ -12,8 +12,8 @@ import type { WidgetPayload } from '../../../../lib/server/widget-config';
 import { addDays } from '../../../../lib/time/zoned';
 import { escapeHtml, formatDate } from '../../../../widget/format';
 import { renderPreviewHtml } from '../../../../widget/preview';
-import { renderPlaceholder, renderWidget, type ViewModel } from '../../../../widget/render';
-import { WIDGET_CSS, themeVariables, type SlotBrand } from '../../../../widget/styles';
+import { renderLauncherButton, renderPlaceholder, renderWidget, type ViewModel } from '../../../../widget/render';
+import { WIDGET_CSS, ensureWidgetFont, themeVariables, type SlotBrand } from '../../../../widget/styles';
 
 const ERROR_KEYS: Record<string, MessageKey> = {
   SLOT_FULL: 'error.slotFull',
@@ -91,6 +91,41 @@ const DeliverySchedulerPicker = ({
   const lastUpdatedDateRef = useRef('');
   const contentRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const closeTimerRef = useRef<number | null>(null);
+
+  // The drawer slides out before the native dialog closes. `is-closing` drives
+  // the exit animation; the timer is the fallback when animationend never fires.
+  const openDialog = useCallback(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
+    closeTimerRef.current = null;
+    dialog.classList.remove('is-closing');
+    if (!dialog.open) dialog.showModal();
+  }, []);
+
+  const closeDialog = useCallback(() => {
+    const dialog = dialogRef.current;
+    if (!dialog?.open || dialog.classList.contains('is-closing')) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      dialog.close();
+      return;
+    }
+    const finish = () => {
+      if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+      dialog.removeEventListener('animationend', onEnd);
+      if (!dialog.classList.contains('is-closing')) return;
+      dialog.classList.remove('is-closing');
+      dialog.close();
+    };
+    const onEnd = (event: AnimationEvent) => {
+      if (event.target === dialog) finish();
+    };
+    dialog.addEventListener('animationend', onEnd);
+    dialog.classList.add('is-closing');
+    closeTimerRef.current = window.setTimeout(finish, 400);
+  }, []);
   const launcherRef = useRef<HTMLDivElement>(null);
   const liveRef = useRef<HTMLDivElement>(null);
 
@@ -312,7 +347,7 @@ const DeliverySchedulerPicker = ({
         update({ hold: nextHold, editing: false, status: 'ready' });
         toast.dismiss(toastId);
         savingToastRef.current = null;
-        dialogRef.current?.close();
+        closeDialog();
         focusAfterRenderRef.current = '[data-action="change"]';
         toast.success(format(messages['selection.confirmedDateOnly'], {
           date: formatDate(localDate, current.payload.locale, 'full'),
@@ -328,7 +363,7 @@ const DeliverySchedulerPicker = ({
         if (code in ERROR_KEYS) void load(current.method);
       }
     },
-    [announce, load, update, toastScope],
+    [announce, closeDialog, load, update, toastScope],
   );
 
   const release = useCallback(async () => {
@@ -362,6 +397,21 @@ const DeliverySchedulerPicker = ({
         throw new WidgetApiError(controller.signal.aborted ? 'TIMEOUT' : 'NETWORK', 0);
       } finally {
         window.clearTimeout(timer);
+      }
+      // Release the Continue button lock immediately, then make Wix re-run the
+      // schedule validator: checkout keeps its last (passing) validation result
+      // until it is refreshed, so without this the button stays enabled.
+      try {
+        const continueControl = propsRef.current.disableContinueButton;
+        if (typeof continueControl === 'function') continueControl(current.payload.required || current.payload.enabled);
+      } catch (error) {
+        console.error('Delivery Scheduler: continue-button control failed', error);
+      }
+      try {
+        const refresh = propsRef.current.onRefreshCheckout;
+        if (typeof refresh === 'function') await (refresh as () => unknown)();
+      } catch (error) {
+        console.error('Delivery Scheduler: checkout refresh failed', error);
       }
       announce(current.payload.messages['selection.removed']);
       await load(current.method, undefined, false);
@@ -446,7 +496,7 @@ const DeliverySchedulerPicker = ({
           return;
         case 'open':
         case 'change':
-          dialogRef.current?.showModal();
+          openDialog();
           update({ editing: true });
           focusAfterRenderRef.current = '.ds-day[tabindex="0"]';
           return;
@@ -454,7 +504,7 @@ const DeliverySchedulerPicker = ({
           return;
       }
     },
-    [changeMonth, hold, load, release, selectDate, setVm, update],
+    [changeMonth, hold, load, openDialog, release, selectDate, setVm, update],
   );
 
   const handleKeyDown = useCallback(
@@ -495,6 +545,7 @@ const DeliverySchedulerPicker = ({
     lastUpdatedDateRef.current = '';
     setLoadError(false);
     setVm(null);
+    dialogRef.current?.classList.remove('is-closing');
     dialogRef.current?.close();
     if (checkoutId) void load(null);
   }, [checkoutId, load]);
@@ -583,6 +634,9 @@ const DeliverySchedulerPicker = ({
     focusAfterRenderRef.current = null;
   }, [vm, loadError, deliveryStepState]);
 
+  const fontFamily = vm?.payload.appearance.fontFamily ?? DEFAULT_SETTINGS.appearance.fontFamily;
+  useEffect(() => ensureWidgetFont(fontFamily), [fontFamily]);
+
   const activeLocale = vm?.payload.locale ?? siteLocale() ?? DEFAULT_SETTINGS.translations.defaultLocale;
   const messages = vm?.payload.messages ?? resolveMessages(activeLocale, {});
   let html: string;
@@ -611,7 +665,7 @@ const DeliverySchedulerPicker = ({
           <div
             ref={launcherRef}
             onClick={handleClick}
-            dangerouslySetInnerHTML={{ __html: vm ? renderWidget({ ...vm, brand: isBrand(slotBrand) ? slotBrand : null }, true) : `<div class="ds"><button type="button" class="ds-btn ds-open" data-action="open" aria-haspopup="dialog">${escapeHtml(messages['widget.title'])}</button></div>` }}
+            dangerouslySetInnerHTML={{ __html: vm ? renderWidget({ ...vm, brand: isBrand(slotBrand) ? slotBrand : null }, true) : `<div class="ds"><div class="ds-inner">${renderLauncherButton(messages['widget.title'])}</div></div>` }}
           />
           <dialog
             ref={dialogRef}
@@ -623,10 +677,20 @@ const DeliverySchedulerPicker = ({
             aria-label={messages['widget.title']}
             dir={isRtl(activeLocale) ? 'rtl' : 'ltr'}
             lang={activeLocale}
-            onCancel={(event) => { if (vmRef.current?.status === 'saving') event.preventDefault(); }}
+            onCancel={(event) => {
+              event.preventDefault();
+              if (vmRef.current?.status !== 'saving') closeDialog();
+            }}
+            onClick={(event) => {
+              // Clicks on the ::backdrop land on the <dialog> itself, outside its box.
+              if (event.target !== event.currentTarget || vmRef.current?.status === 'saving') return;
+              const box = event.currentTarget.getBoundingClientRect();
+              const outside = event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom;
+              if (outside) closeDialog();
+            }}
             onClose={() => launcherRef.current?.querySelector<HTMLButtonElement>('[data-action="change"], [data-action="open"]')?.focus()}
           >
-            <button type="button" className="ds-btn ds-icon ds-close" disabled={vm?.status === 'saving'} aria-label={messages['widget.close']} onClick={() => dialogRef.current?.close()}>
+            <button type="button" className="ds-btn ds-icon ds-close" disabled={vm?.status === 'saving'} aria-label={messages['widget.close']} onClick={closeDialog}>
               <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
             </button>
             <Toaster id={`${toastScope}-picker`} position="bottom-center" richColors dir={isRtl(activeLocale) ? 'rtl' : 'ltr'} />

@@ -1,4 +1,5 @@
 import React from 'react';
+import { observer } from 'mobx-react-lite';
 import { Badge } from '@wix/design-system';
 import {
   CollectionEmptyState,
@@ -20,7 +21,7 @@ function displayTimestamp(value: string, locale: string): string {
   return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString(locale);
 }
 
-export const LogsCollectionPage = () => {
+export const LogsCollectionPage = observer(() => {
   const { t, locale } = useDashboardI18n();
   const state = useTableCollection<CheckoutLog, Record<string, never>>({
     queryName: 'checkout-logs',
@@ -43,7 +44,21 @@ export const LogsCollectionPage = () => {
         subtitle={{ text: t('logs.subtitle') }}
       />
       <CollectionPage.Content>
-        <Table
+        {state.showLoadingState && !state.showErrorState ? (
+          <div className="logs-loading" role="status" aria-label="Loading checkout logs" aria-busy="true">
+            <div className="logs-loading-search" />
+            <div className="logs-loading-table">
+              <div className="logs-loading-row logs-loading-header" aria-hidden="true">
+                {Array.from({ length: 8 }, (_, index) => <span key={index} />)}
+              </div>
+              {Array.from({ length: 6 }, (_, row) => (
+                <div className="logs-loading-row" aria-hidden="true" key={row}>
+                  {Array.from({ length: 8 }, (_, column) => <span key={column} />)}
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : <Table
           state={state}
           horizontalScroll
           search={<CollectionSearch placeholder={t('logs.searchPlaceholder')} />}
@@ -100,6 +115,12 @@ export const LogsCollectionPage = () => {
               render: (item) => item.errorCode || '—',
             },
             {
+              id: 'stage',
+              title: 'Failure stage',
+              width: '180px',
+              render: (item) => item.stage || '—',
+            },
+            {
               id: 'errorMessage',
               title: 'Error details',
               width: '260px',
@@ -112,8 +133,8 @@ export const LogsCollectionPage = () => {
               render: (item) => item.requestId || '—',
             },
           ]}
-        />
+        />}
       </CollectionPage.Content>
     </CollectionPage>
   );
-};
+});

@@ -25,6 +25,8 @@ type CheckoutLog = {
   source: string | null;
   reservationId?: string | null;
   errorCode?: string | null;
+  errorMessage?: string | null;
+  stage?: string | null;
 };
 
 function recordCheckoutLog(entry: CheckoutLog): void {
@@ -81,11 +83,13 @@ validations.provideHandlers({
     const source = request.sourceInfo?.source ?? null;
     let items: ReturnType<typeof storesItems> = [];
     let ctx: SchedulingContext | null = null;
+    let stage = 'read_checkout_items';
     try {
       items = storesItems(request.validationInfo?.lineItems ?? []);
       if (items.length === 0) {
         return finish(NO_VIOLATIONS, { operation: 'checkout.validation', outcome: 'success', reason: 'no_store_items', requestId, purchaseFlowId, source });
       }
+      stage = 'load_scheduling_context';
       ctx = await withTimeout(loadSchedulingContext(items));
       if (!isSchedulingRequired(ctx, items)) {
         return finish(NO_VIOLATIONS, { operation: 'checkout.validation', outcome: 'success', reason: 'scheduling_not_required', requestId, purchaseFlowId, source });
@@ -99,6 +103,7 @@ validations.provideHandlers({
         return finish(blocking(ctx, metadata.languages, 'validation.unverified'), { operation: 'checkout.validation', outcome: 'error', reason: 'purchase_flow_missing', requestId, purchaseFlowId, source });
       }
 
+      stage = 'find_reservation';
       const reservation = await withTimeout(findLatestByPurchaseFlow(purchaseFlowId));
       if (!reservation) {
         return finish(blocking(ctx, metadata.languages, 'validation.required'), { operation: 'checkout.validation', outcome: 'error', reason: 'reservation_missing', requestId, purchaseFlowId, source });
@@ -116,6 +121,7 @@ validations.provideHandlers({
 
       // The capacity lock is owned already, so only the rules are re-checked (cart
       // contents or settings may have changed since the hold was made).
+      stage = 'recheck_schedule';
       const check = checkSelection(
         {
           settings: ctx.settings,
@@ -139,8 +145,9 @@ validations.provideHandlers({
       log.info('validator.ok', { requestId, reservationId: reservation.reservationId });
       return finish(NO_VIOLATIONS, { operation: 'checkout.validation', outcome: 'success', reason: 'reservation_valid', requestId, purchaseFlowId, source, reservationId: reservation.reservationId });
     } catch (error) {
-      log.error('validator.failed', error, { requestId });
-      recordCheckoutLog({ operation: 'checkout.validation', outcome: 'error', reason: 'validator_exception', requestId, purchaseFlowId, source, errorCode: log.errorCode(error) });
+      log.error('validator.failed', error, { requestId, stage });
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      recordCheckoutLog({ operation: 'checkout.validation', outcome: 'error', reason: 'validator_exception', requestId, purchaseFlowId, source, errorCode: log.errorCode(error), errorMessage: errorMessage.slice(0, 500), stage });
       // Fail closed only when we already know scheduling is required for this purchase.
       if (ctx && isSchedulingRequired(ctx, items)) {
         return blocking(ctx, metadata.languages, 'validation.unverified');

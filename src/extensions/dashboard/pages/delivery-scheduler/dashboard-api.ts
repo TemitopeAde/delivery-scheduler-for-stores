@@ -25,6 +25,7 @@ export interface CheckoutLog {
   orderId: string;
   errorCode: string;
   errorMessage: string;
+  stage: string;
   createdAt: string;
 }
 

@@ -26,6 +26,7 @@ function toLog(item: LogItem) {
     orderId: str(item.orderId),
     errorCode: str(item.errorCode),
     errorMessage: str(item.errorMessage),
+    stage: str(item.stage),
     createdAt: toDate(item.createdAt)?.toISOString() ?? '',
   };
 }
@@ -42,6 +43,7 @@ export const GET: APIRoute = handler('dashboard', 'logs.list', async (request) =
         .or(dataItems.filter().contains('reason', search))
         .or(dataItems.filter().contains('errorCode', search))
         .or(dataItems.filter().contains('errorMessage', search))
+        .or(dataItems.filter().contains('stage', search))
         .or(dataItems.filter().contains('requestId', search))
         .or(dataItems.filter().contains('purchaseFlowId', search))
         .or(dataItems.filter().contains('reservationId', search))
@@ -52,7 +54,7 @@ export const GET: APIRoute = handler('dashboard', 'logs.list', async (request) =
       .descending('createdAt')
       .skip(cursor)
       .limit(limit + 1)
-      .fields('_id', 'operation', 'outcome', 'reason', 'requestId', 'purchaseFlowId', 'source', 'reservationId', 'orderId', 'errorCode', 'errorMessage', 'createdAt')
+      .fields('_id', 'operation', 'outcome', 'reason', 'requestId', 'purchaseFlowId', 'source', 'reservationId', 'orderId', 'errorCode', 'errorMessage', 'stage', 'createdAt')
       .find();
   });
   const hasNext = result.items.length > limit;

@@ -7,6 +7,10 @@ export const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as con
 export const REQUIRED_MODES = ['all', 'selectedProducts', 'optional'] as const;
 export const SLOT_MODES = ['timeslots', 'dateOnly'] as const;
 export const FONT_FAMILIES = [
+  'Inter',
+  'DM Sans',
+  'Manrope',
+  'System UI',
   'Arial',
   'Helvetica',
   'Verdana',

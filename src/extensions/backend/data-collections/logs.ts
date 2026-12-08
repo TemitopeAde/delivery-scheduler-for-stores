@@ -16,6 +16,8 @@ export default {
     { key: 'source', type: 'TEXT', displayName: 'Source' },
     { key: 'reservationId', type: 'TEXT', displayName: 'Reservation ID' },
     { key: 'errorCode', type: 'TEXT', displayName: 'Error Code' },
+    { key: 'errorMessage', type: 'TEXT', displayName: 'Error Details' },
+    { key: 'stage', type: 'TEXT', displayName: 'Failure Stage' },
     { key: 'createdAt', type: 'DATETIME', displayName: 'Created At' },
   ],
   dataPermissions: { itemRead: 'PRIVILEGED', itemInsert: 'PRIVILEGED', itemUpdate: 'PRIVILEGED', itemRemove: 'PRIVILEGED' },

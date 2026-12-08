@@ -31,6 +31,19 @@ export interface ViewModel {
   brand: SlotBrand | null;
 }
 
+const svg = (path: string, size = 20, width = 2) =>
+  `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
+const ICON_CALENDAR = svg('<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>');
+const ICON_CHEV_LEFT = svg('<path d="m15 6-6 6 6 6"/>', 18);
+const ICON_CHEV_RIGHT = svg('<path d="m9 6 6 6-6 6"/>', 18);
+const ICON_CLOSE = svg('<path d="m6 6 12 12M18 6 6 18"/>', 18);
+const ICON_CHECK = svg('<path d="m5 12 4.5 4.5L19 7"/>', 10, 3.5);
+
+/** The closed-state button that opens the picker dialog. */
+export function renderLauncherButton(title: string): string {
+  return `<button type="button" class="ds-btn ds-open" data-action="open" aria-haspopup="dialog"><span class="ds-badge">${ICON_CALENDAR}</span><span class="ds-open-label">${e(title)}</span><span class="ds-open-chev">${ICON_CHEV_RIGHT}</span></button>`;
+}
+
 const WEEKDAY_INDEX = { sun: 7, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 } as const;
 
 function slotLabel(vm: ViewModel, slot: { label: string | null; startUtc: string; endUtc: string; slotId: string }) {
@@ -114,9 +127,9 @@ function renderCalendar(vm: ViewModel): string {
   const header = names.map((n) => `<th scope="col" abbr="${e(n.long)}">${e(n.short)}</th>`).join('');
   return `<section><h4 class="ds-section-label">${e(m['date.label'])}</h4><div class="ds-cal">
     <div class="ds-cal-head">
-      <button type="button" class="ds-btn" data-action="prev-month" aria-label="${e(m['calendar.previousMonth'])}" ${canPrev ? '' : 'aria-disabled="true"'}>‹</button>
+      <button type="button" class="ds-btn" data-action="prev-month" aria-label="${e(m['calendar.previousMonth'])}" ${canPrev ? '' : 'aria-disabled="true"'}>${ICON_CHEV_LEFT}</button>
       <span class="ds-cal-title" id="ds-month">${e(formatMonth(vm.month, vm.payload.locale))}</span>
-      <button type="button" class="ds-btn" data-action="next-month" aria-label="${e(m['calendar.nextMonth'])}" ${canNext ? '' : 'aria-disabled="true"'}>›</button>
+      <button type="button" class="ds-btn" data-action="next-month" aria-label="${e(m['calendar.nextMonth'])}" ${canNext ? '' : 'aria-disabled="true"'}>${ICON_CHEV_RIGHT}</button>
     </div>
     <table class="ds-grid" role="grid" aria-labelledby="ds-month"><thead><tr>${header}</tr></thead><tbody>${rows.join('')}</tbody></table>
   </div></section>`;
@@ -177,10 +190,13 @@ function renderHeader(vm: ViewModel): string {
 function renderSummary(vm: ViewModel, hold: PublicHold, showChange: boolean): string {
   const m = vm.payload.messages;
   const removing = vm.status === 'saving';
-  return `<div class="ds-summary"><span class="ds-summary-copy"><span class="ds-check" aria-hidden="true">✓</span><span>${e(holdTimeText(vm, hold))}</span></span><span class="ds-row">${
-    showChange ? `<button type="button" class="ds-link" data-action="change" aria-haspopup="dialog">${e(m['selection.change'])}</button>` : ''
-  }<button type="button" class="ds-btn ds-icon" data-action="remove" aria-label="${e(m['selection.remove'])}" title="${e(m['selection.remove'])}" aria-disabled="${removing}" aria-busy="${removing}">${
-    removing ? '<span class="ds-spinner" aria-hidden="true"></span>' : '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>'
+  const eyebrow = m[`method.${hold.method}` as MessageKey] ?? '';
+  return `<div class="ds-summary"><span class="ds-summary-copy"><span class="ds-badge" aria-hidden="true">${ICON_CALENDAR}<span class="ds-badge-check">${ICON_CHECK}</span></span><span class="ds-summary-text">${
+    eyebrow ? `<span class="ds-eyebrow">${e(eyebrow)}</span>` : ''
+  }<span class="ds-summary-main">${e(holdTimeText(vm, hold))}</span></span></span><span class="ds-row">${
+    showChange ? `<button type="button" class="ds-btn ds-btn-sm" data-action="change" aria-haspopup="dialog">${e(m['selection.change'])}</button>` : ''
+  }<button type="button" class="ds-btn ds-icon ds-ghost" data-action="remove" aria-label="${e(m['selection.remove'])}" title="${e(m['selection.remove'])}" aria-disabled="${removing}" aria-busy="${removing}">${
+    removing ? '<span class="ds-spinner" aria-hidden="true"></span>' : ICON_CLOSE
   }</button></span></div>`;
 }
 
@@ -191,7 +207,7 @@ export function renderWidget(vm: ViewModel, launcher = false): string {
     `<div class="ds ${payload.appearance.slotStyle === 'filled' ? 'ds-filled' : ''} ${vm.status === 'loading' ? 'is-loading' : ''}" dir="${dir}" lang="${e(payload.locale)}" style="${themeVariables(payload.appearance, vm.brand)}"><div class="ds-inner">${body}</div></div>`;
 
   if (launcher) {
-    return shell(`${vm.hold ? renderSummary(vm, vm.hold, true) : `<button type="button" class="ds-btn ds-open" data-action="open" aria-haspopup="dialog">${e(payload.messages['widget.title'])}</button>`}${renderStatus(vm)}`);
+    return shell(`${vm.hold ? renderSummary(vm, vm.hold, true) : renderLauncherButton(payload.messages['widget.title'])}${renderStatus(vm)}`);
   }
   if (vm.compact) return vm.hold ? shell(renderSummary(vm, vm.hold, false)) : '';
   if (vm.hold && !vm.editing) {
@@ -210,15 +226,19 @@ export function renderWidget(vm: ViewModel, launcher = false): string {
 }
 
 export function renderPlaceholder(): string {
+  const bone = (cls: string) => `<span class="ds-bone ${cls}"></span>`;
+  // A month grid that starts mid-week, with the leading weekend-ish days dimmed.
+  const days = Array.from({ length: 35 }, (_, i) => bone(i < 2 || i % 7 >= 5 ? 'is-dim' : '')).join('');
   return `<div class="ds ds-placeholder" aria-hidden="true">
     <div class="ds-skeleton">
-      <div class="ds-skeleton-line ds-skeleton-title"></div>
-      <div class="ds-skeleton-methods"><span></span><span></span></div>
-      <div class="ds-skeleton-calendar">
-        <div class="ds-skeleton-line ds-skeleton-month"></div>
-        <div class="ds-skeleton-days">${Array.from({ length: 35 }, () => '<span></span>').join('')}</div>
+      <div class="ds-sk-head">${bone('ds-sk-title')}${bone('ds-sk-sub')}</div>
+      ${bone('ds-sk-label')}
+      <div class="ds-sk-cal">
+        <div class="ds-sk-cal-head">${bone('ds-sk-nav')}${bone('ds-sk-month')}${bone('ds-sk-nav')}</div>
+        <div class="ds-sk-week">${Array.from({ length: 7 }, () => '<span><span class="ds-bone"></span></span>').join('')}</div>
+        <div class="ds-sk-days">${days}</div>
       </div>
-      <div class="ds-skeleton-slots"><span></span><span></span><span></span></div>
+      ${bone('ds-sk-foot')}
     </div>
   </div>`;
 }

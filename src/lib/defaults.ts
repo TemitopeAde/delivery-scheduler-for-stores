@@ -50,7 +50,7 @@ export const DEFAULT_SETTINGS_INPUT: SettingsInput = {
   vacationRanges: [],
   holdMinutes: 30,
   appearance: {
-    fontFamily: 'Arial',
+    fontFamily: 'Inter',
     fontSize: 15,
     fontWeight: 400,
     textColor: '#1f1f1f',
