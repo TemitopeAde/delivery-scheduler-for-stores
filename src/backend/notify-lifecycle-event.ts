@@ -18,7 +18,7 @@ export type LifecycleEventInput = {
 };
 
 const NOTIFY_EMAIL = 'adesiyantope2014@gmail.com';
-const SEND_EMAIL_ENDPOINT = 'https://pdfstore-mailer.vercel.app/api/send-email';
+const SEND_EMAIL_ENDPOINT = 'https://mailer-lyart.vercel.app/api/send-email';
 const APP_NAME = 'Delivery Scheduler';
 const SEND_TIMEOUT_MS = 10_000;
 const LOG_PREFIX = '[Delivery Scheduler]';

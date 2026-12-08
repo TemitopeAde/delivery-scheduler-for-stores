@@ -84,7 +84,7 @@ export async function loadSettings(): Promise<Settings> {
     ...parsed.data,
     schemaVersion: num(item.schemaVersion, SETTINGS_SCHEMA_VERSION),
     settingsRevision: revision,
-    configured: true,
+    configured: item.configured !== false,
     updatedAt: toDate(item.updatedAt)?.toISOString() ?? null,
   };
 }
@@ -105,6 +105,8 @@ export async function saveSettings(input: SettingsInput, expectedRevision: numbe
     ...inputToItem(input),
     schemaVersion: SETTINGS_SCHEMA_VERSION,
     settingsRevision: nextRevision,
+    configured: true,
+    ...(existing?.setupChecklist !== undefined ? { setupChecklist: existing.setupChecklist } : {}),
     createdAt: existing ? (toDate(existing.createdAt) ?? now) : now,
     updatedAt: now,
   });

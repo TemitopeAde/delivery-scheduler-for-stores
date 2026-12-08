@@ -150,6 +150,7 @@ export const OrdersCollectionPage = () => {
           <Table
             state={state}
             horizontalScroll
+            stickySelectionColumn
             search={<CollectionSearch placeholder={t('orders.searchPlaceholder')} />}
             filters={
               <CollectionToolbarFilters>
@@ -205,9 +206,9 @@ export const OrdersCollectionPage = () => {
                     <Text size="small" secondary>{t('orderDetail.notScheduled')}</Text>
                   ),
               },
-              { id: 'number', title: t('orders.colOrder'), width: '90px', render: (o) => `#${o.orderNumber || '—'}` },
-              { id: 'customer', title: t('orders.colCustomer'), render: (o) => o.customerDisplayName || '—', mobile: { column: 'second' } },
-              { id: 'method', title: t('orders.colMethod'), width: '100px', render: (o) => (o.fulfilmentMethod ? getMethodLabel(o.fulfilmentMethod, t) : '—') },
+              { id: 'number', title: t('orders.colOrder'), width: '110px', render: (o) => `#${o.orderNumber || '—'}` },
+              { id: 'customer', title: t('orders.colCustomer'), width: '180px', render: (o) => o.customerDisplayName || '—', mobile: { column: 'second' } },
+              { id: 'method', title: t('orders.colMethod'), width: '140px', render: (o) => (o.fulfilmentMethod ? getMethodLabel(o.fulfilmentMethod, t) : '—') },
               {
                 id: 'status',
                 title: t('orders.colStatus'),
@@ -218,11 +219,11 @@ export const OrdersCollectionPage = () => {
                   </Badge>
                 ),
               },
-              { id: 'items', title: t('orderDetail.items'), render: (o) => o.itemSummarySnapshot || '—' },
-              { id: 'order', title: t('orders.filterOrderStatus'), width: '120px', render: (o) => getOrderStatusLabel(o.orderStatusSnapshot, t) },
-              { id: 'payment', title: t('orders.colPayment'), width: '120px', render: (o) => getPaymentStatusLabel(o.paymentStatusSnapshot, t) },
-              { id: 'fulfillment', title: t('orders.colFulfillment'), width: '130px', render: (o) => getFulfillmentStatusLabel(o.fulfillmentStatusSnapshot, t) },
-              { id: 'notes', title: t('orderDetail.merchantNotes'), render: (o) => o.merchantNotes || '—' },
+              { id: 'items', title: t('orderDetail.items'), width: '240px', render: (o) => o.itemSummarySnapshot || '—' },
+              { id: 'order', title: t('orders.filterOrderStatus'), width: '150px', render: (o) => getOrderStatusLabel(o.orderStatusSnapshot, t) },
+              { id: 'payment', title: t('orders.colPayment'), width: '130px', render: (o) => getPaymentStatusLabel(o.paymentStatusSnapshot, t) },
+              { id: 'fulfillment', title: t('orders.colFulfillment'), width: '150px', render: (o) => getFulfillmentStatusLabel(o.fulfillmentStatusSnapshot, t) },
+              { id: 'notes', title: t('orderDetail.merchantNotes'), width: '220px', render: (o) => o.merchantNotes || '—' },
             ]}
           />
         </Box>

@@ -24,7 +24,7 @@ const MERCHANT_OWNED = new Set<ScheduleStatus>(MERCHANT_SCHEDULE_STATUSES);
 const elevatedUpdateOrder = auth.elevate(ordersApi.updateOrder);
 
 /** Copies the confirmed schedule into the app's Wix Order schema plugin fields. */
-async function writeScheduleToWixOrder(order: orders.Order, schedule: ScheduledOrder): Promise<void> {
+export async function writeScheduleToWixOrder(order: orders.Order, schedule: ScheduledOrder): Promise<void> {
   if (!schedule.fulfilmentMethod || !schedule.localDate) return;
   // Wix does not allow updating pending or rejected orders. A later approval or
   // payment event will run this sync again when the order can be updated.

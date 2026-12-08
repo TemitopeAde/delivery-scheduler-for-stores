@@ -23,6 +23,7 @@ export function previewPayload(settings: Settings, locale: string): WidgetPayloa
     plan: 'pro',
   });
   return {
+    schedulerEnabled: true,
     enabled: true,
     required: settings.requiredMode !== 'optional',
     settingsRevision: settings.settingsRevision,

@@ -1,0 +1,42 @@
+{
+  "type": "object",
+  "properties": {
+    "deliverySchedulerMethod": {
+      "type": "string",
+      "title": "Delivery Scheduler Method",
+      "maxLength": 16,
+      "x-wix-permissions": {
+        "read": ["apps", "users"],
+        "write": ["owning-app"]
+      }
+    },
+    "deliverySchedulerDate": {
+      "type": "string",
+      "title": "Delivery Scheduler Date",
+      "format": "date",
+      "maxLength": 10,
+      "x-wix-permissions": {
+        "read": ["apps", "users"],
+        "write": ["owning-app"]
+      }
+    },
+    "deliverySchedulerTime": {
+      "type": "string",
+      "title": "Delivery Scheduler Time",
+      "maxLength": 128,
+      "x-wix-permissions": {
+        "read": ["apps", "users"],
+        "write": ["owning-app"]
+      }
+    },
+    "deliverySchedulerTimezone": {
+      "type": "string",
+      "title": "Delivery Scheduler Timezone",
+      "maxLength": 64,
+      "x-wix-permissions": {
+        "read": ["apps", "users"],
+        "write": ["owning-app"]
+      }
+    }
+  }
+}

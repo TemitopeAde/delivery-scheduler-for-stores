@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { Accordion, Box, Button, Card } from '@wix/design-system';
+import { Accordion, Box, Button, Card, SkeletonGroup, SkeletonLine, SkeletonRectangle, SectionHelper } from '@wix/design-system';
 import { SettingsPage, useSettingsPage, useSettingsPageContext } from '@wix/patterns';
 import { useController, useForm } from '@wix/patterns/form';
 import { DEFAULT_SETTINGS_INPUT } from '../../../../../lib/defaults';
@@ -30,8 +30,95 @@ function toInput(settings: Settings): SettingsInput {
 class SettingsValidationError extends Error {}
 
 export const SettingsPageView = () => {
-  const form = useForm<SettingsForm>();
-  const loaded = React.useRef<Loaded | null>(null);
+  const { t } = useDashboardI18n();
+  const [data, setData] = React.useState<Loaded | null>(null);
+  const [error, setError] = React.useState<string | null>(null);
+  const mountedRef = React.useRef(true);
+  const requestIdRef = React.useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const load = React.useCallback(async () => {
+    const requestId = ++requestIdRef.current;
+    setError(null);
+    try {
+      const result = await api.getSettings();
+      if (!mountedRef.current || requestId !== requestIdRef.current) return;
+      setData(result);
+    } catch (err) {
+      if (!mountedRef.current || requestId !== requestIdRef.current) return;
+      console.error('Settings failed', err);
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  if (error) {
+    return (
+      <Box padding="SP6">
+        <SectionHelper skin="danger" title={t('settings.title')} actionText={t('common.retry')} onAction={() => void load()}>
+          {error}
+        </SectionHelper>
+      </Box>
+    );
+  }
+
+  if (!data) {
+    return (
+      <div className="settings-loading" role="status" aria-label={t('settings.title')} aria-busy="true">
+        <SkeletonGroup skin="light">
+          <div aria-hidden="true">
+            <div className="settings-loading-heading">
+              <SkeletonRectangle width="180px" height="28px" />
+              <SkeletonLine width="60%" />
+            </div>
+            <div className="settings-loading-columns">
+              <div className="settings-loading-main">
+                <SkeletonRectangle height="40px" />
+                <div className="settings-loading-card">
+                  <SkeletonLine width="35%" />
+                  <SkeletonLine width="70%" />
+                  <SkeletonRectangle height="44px" />
+                  <SkeletonLine width="40%" />
+                  <SkeletonRectangle height="44px" />
+                </div>
+                <SkeletonRectangle height="64px" />
+                <SkeletonRectangle height="64px" />
+                <SkeletonRectangle height="64px" />
+              </div>
+              <div className="settings-loading-side">
+                <div className="settings-loading-card">
+                  <SkeletonLine width="55%" />
+                  <SkeletonRectangle height="230px" />
+                </div>
+                <div className="settings-loading-card">
+                  <SkeletonLine width="45%" />
+                  <SkeletonLine width="80%" />
+                  <SkeletonRectangle height="40px" />
+                </div>
+              </div>
+            </div>
+          </div>
+        </SkeletonGroup>
+      </div>
+    );
+  }
+
+  return <SettingsPageLoaded initialData={data} />;
+};
+
+const SettingsPageLoaded = ({ initialData }: { initialData: Loaded }) => {
+  const form = useForm<SettingsForm>({ defaultValues: { settings: toInput(initialData.settings) } });
+  const loaded = React.useRef<Loaded>(initialData);
+  const usedInitial = React.useRef(false);
   const { t, setLocale } = useDashboardI18n();
 
   useEffect(() => {
@@ -52,7 +139,8 @@ export const SettingsPageView = () => {
   const state = useSettingsPage<Loaded, SettingsForm>({
     form,
     fetch: async () => {
-      const result = await api.getSettings();
+      const result = usedInitial.current ? await api.getSettings() : initialData;
+      usedInitial.current = true;
       loaded.current = result;
       form.reset({ settings: toInput(result.settings) });
       return { settings: result };
@@ -65,7 +153,7 @@ export const SettingsPageView = () => {
           issue ? `${issue.path.join(' › ') || 'Settings'}: ${issue.message}` : t('settings.saveError'),
         );
       }
-      const revision = loaded.current?.settings.settingsRevision ?? 0;
+      const revision = loaded.current.settings.settingsRevision ?? 0;
       const result = await api.saveSettings(revision, parsed.data);
       loaded.current = result;
       form.reset({ settings: toInput(result.settings) });
@@ -74,7 +162,7 @@ export const SettingsPageView = () => {
       }
     },
     onCancel: async () => {
-      if (loaded.current) form.reset({ settings: toInput(loaded.current.settings) });
+      form.reset({ settings: toInput(loaded.current.settings) });
     },
     saveSuccessToast: t('settings.saveSuccess'),
     saveErrorToast: (err, { retry }) => ({
@@ -89,31 +177,31 @@ export const SettingsPageView = () => {
       <SettingsPage.Content>
         <SettingsPage.MainContent>
           <SectionTabs />
-          <SettingsSections />
+          <SettingsSections initialData={initialData} />
         </SettingsPage.MainContent>
         <SettingsPage.AdditionalContent>
-          <PreviewAndPlan />
+          <PreviewAndPlan initialData={initialData} />
         </SettingsPage.AdditionalContent>
       </SettingsPage.Content>
     </SettingsPage>
   );
 };
 
-const useSettingsField = () => {
+const useSettingsField = (initialData: Loaded) => {
   const page = useSettingsPageContext<Loaded, SettingsForm>();
   const { field } = useController({
     name: 'settings',
     control: page.form.control,
-    defaultValue: page.settings ? toInput(page.settings.settings) : DEFAULT_SETTINGS_INPUT,
+    defaultValue: toInput((page.settings ?? initialData).settings),
   });
   return { page, field };
 };
 
-const SettingsSections = () => {
-  const { page, field } = useSettingsField();
+const SettingsSections = ({ initialData }: { initialData: Loaded }) => {
+  const { page, field } = useSettingsField(initialData);
   const { t } = useDashboardI18n();
   const value = field.value;
-  const plan = page.settings?.entitlement.plan ?? 'basic';
+  const plan = (page.settings ?? initialData).entitlement.plan;
   const update = (patch: Partial<SettingsInput>) => field.onChange({ ...value, ...patch });
   const props = { value, update, plan };
 
@@ -144,8 +232,8 @@ const SettingsSections = () => {
   );
 };
 
-const PreviewAndPlan = () => {
-  const { page, field } = useSettingsField();
+const PreviewAndPlan = ({ initialData }: { initialData: Loaded }) => {
+  const { page, field } = useSettingsField(initialData);
   const { t } = useDashboardI18n();
   return (
     <Box direction="vertical" gap="SP4">
@@ -160,7 +248,7 @@ const PreviewAndPlan = () => {
         <Card.Header title={t('settings.planTitle')} />
         <Card.Divider />
         <Card.Content>
-          <PlanCard entitlement={page.settings?.entitlement ?? null} />
+          <PlanCard entitlement={(page.settings ?? initialData).entitlement} />
         </Card.Content>
       </Card>
     </Box>

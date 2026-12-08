@@ -10,6 +10,8 @@ export default {
   fields: [
     { key: 'schemaVersion', type: 'NUMBER', displayName: 'Schema Version' },
     { key: 'settingsRevision', type: 'NUMBER', displayName: 'Settings Revision' },
+    { key: 'configured', type: 'BOOLEAN', displayName: 'Configured' },
+    { key: 'setupChecklist', type: 'ARRAY_STRING', displayName: 'Setup Checklist' },
     { key: 'enabled', type: 'BOOLEAN', displayName: 'Enabled' },
     { key: 'requiredMode', type: 'TEXT', displayName: 'Required Mode' },
     { key: 'timezone', type: 'TEXT', displayName: 'Time Zone' },

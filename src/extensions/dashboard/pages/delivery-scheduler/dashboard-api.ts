@@ -2,6 +2,7 @@
 // made with the Wix user's identity; the backend re-checks it and validates input.
 import { httpClient } from '@wix/essentials';
 import type { ProductRule, ProductRuleInput, Settings, SettingsInput } from '../../../../lib/schemas';
+import type { SetupChecklistId } from '../../../../lib/setup-checklist';
 import type { Entitlement } from '../../../../lib/server/entitlements';
 import type { diagnostics, overview } from '../../../../lib/server/insights';
 import type { orderDetail } from '../../../../lib/server/order-admin';
@@ -121,6 +122,12 @@ export const api = {
     request<{ settings: Settings; entitlement: Entitlement }>('settings', {
       method: 'PUT',
       body: JSON.stringify({ expectedRevision, settings }),
+    }),
+  getSetupChecklist: () => request<{ completed: SetupChecklistId[] }>('setup-checklist'),
+  saveSetupChecklist: (completed: SetupChecklistId[]) =>
+    request<{ completed: SetupChecklistId[] }>('setup-checklist', {
+      method: 'PUT',
+      body: JSON.stringify({ completed }),
     }),
   plan: () => request<Entitlement>('plan'),
 

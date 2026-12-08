@@ -11,6 +11,7 @@ import { isSchedulingRequired, loadSchedulingContext } from './scheduling-contex
 import { log } from './log';
 
 export interface WidgetPayload {
+  schedulerEnabled: boolean;
   enabled: boolean;
   required: boolean;
   settingsRevision: number;
@@ -42,11 +43,15 @@ export async function widgetPayload(args: {
   locale?: string | undefined;
 }): Promise<WidgetPayload> {
   const now = new Date();
+  let stage = 'resolve-checkout';
   log.info('widget.availability.start', { checkoutId: args.checkoutId, method: args.method ?? null });
+  try {
   const checkoutCtx = await resolveCheckout(args.checkoutId);
+  stage = 'load-scheduling-context';
   const ctx = await loadSchedulingContext(checkoutCtx.items);
   const { settings, plan, rules } = ctx;
   const locale = args.locale || settings.translations.defaultLocale;
+  stage = 'load-current-hold';
   const hold = await currentHold(args.checkoutId, now);
 
   const methods = FULFILMENT_METHODS.map((method) => {
@@ -68,11 +73,14 @@ export async function widgetPayload(args: {
     let to = args.to ?? addDays(from, MAX_AVAILABILITY_RANGE_DAYS - 1);
     if (daysBetween(from, to) >= MAX_AVAILABILITY_RANGE_DAYS) to = addDays(from, MAX_AVAILABILITY_RANGE_DAYS - 1);
     if (to < from) to = from;
+    stage = 'load-capacity-usage';
     const usage = await loadUsage(method, from, to, now);
+    stage = 'compute-availability';
     availability = computeAvailability({ settings, method, productRules: rules, from, to, now, usage, plan });
   }
 
   const payload = {
+    schedulerEnabled: settings.configured && settings.enabled,
     enabled,
     required: isSchedulingRequired(ctx, checkoutCtx.items),
     settingsRevision: settings.settingsRevision,
@@ -106,4 +114,12 @@ export async function widgetPayload(args: {
     dayCount: payload.availability?.days.length ?? 0,
   });
   return payload;
+  } catch (error) {
+    log.error('widget.availability.failed', error, {
+      checkoutId: args.checkoutId,
+      method: args.method ?? null,
+      stage,
+    });
+    throw error;
+  }
 }

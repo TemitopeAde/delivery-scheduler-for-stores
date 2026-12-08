@@ -53,7 +53,6 @@ export const WIDGET_CSS = `
 .ds-inner{display:flex;flex-direction:column;gap:var(--ds-space);min-width:0}
 .ds-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 .ds-title{margin:0;font-size:1.2em;font-weight:700;letter-spacing:-.02em}
-.ds-tag{font-size:.75em;font-weight:600;padding:4px 8px;background:var(--ds-soft);border:1px solid var(--ds-border);border-radius:var(--ds-radius)}
 .ds-muted{margin:0;font-size:.875em;color:color-mix(in srgb,var(--ds-text) 78%,var(--ds-bg));overflow-wrap:anywhere}
 .ds fieldset{border:0;margin:0;padding:0;min-width:0}
 .ds legend,.ds-section-label{font-size:.875em;font-weight:600;margin:0 0 12px;padding:0}
@@ -97,11 +96,24 @@ export const WIDGET_CSS = `
 .ds-loading-overlay{position:absolute;inset:0;z-index:2;display:grid;place-items:center;background:var(--ds-bg);cursor:wait}
 .ds-loading-overlay .ds-spinner{width:1.5em;height:1.5em;margin:0}
 .ds-placeholder{min-height:280px;border:1px solid var(--ds-border);border-radius:var(--ds-radius)}
+.ds-skeleton{display:grid;gap:14px;padding:16px}
+.ds-skeleton-line,.ds-skeleton-methods span,.ds-skeleton-days span,.ds-skeleton-slots span{background:linear-gradient(90deg,var(--ds-soft) 25%,color-mix(in srgb,var(--ds-text) 9%,var(--ds-bg)) 50%,var(--ds-soft) 75%);background-size:200% 100%;animation:ds-shimmer 1.4s ease-in-out infinite}
+.ds-skeleton-line{height:14px;border-radius:999px}
+.ds-skeleton-title{width:48%;height:20px}
+.ds-skeleton-methods{display:flex;gap:8px}
+.ds-skeleton-methods span{height:42px;flex:1;border-radius:var(--ds-radius)}
+.ds-skeleton-calendar{padding:12px;border:1px solid var(--ds-border);border-radius:var(--ds-radius)}
+.ds-skeleton-month{width:38%;height:16px;margin:0 auto 10px}
+.ds-skeleton-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.ds-skeleton-days span{aspect-ratio:1;border-radius:50%}
+.ds-skeleton-slots{display:flex;gap:8px}
+.ds-skeleton-slots span{height:38px;flex:1;border-radius:var(--ds-radius)}
 .ds-spinner{display:inline-block;width:1em;height:1em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:ds-spin .8s linear infinite;vertical-align:-2px;margin-inline-end:6px}
 .ds-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @container (min-width:580px){.ds-picker:has(.ds-slot-panel){grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:start}}
 @container (max-width:340px){.ds-cal{padding:8px}.ds-grid td{padding:1px}.ds-btn{padding-inline:10px}.ds fieldset.ds-slot-panel{padding:12px}}
 @media (hover:hover){.ds-btn:not([aria-disabled="true"]):hover,.ds-day.is-available:not([aria-selected="true"]):hover{border-color:var(--ds-accent);background:color-mix(in srgb,var(--ds-accent) 10%,var(--ds-bg))}.ds-filled .ds-btn[aria-pressed="true"]:hover{background:var(--ds-accent)}}
 @keyframes ds-spin{to{transform:rotate(360deg)}}
-@media (prefers-reduced-motion:reduce){.ds-spinner{animation:none}.ds-btn{transition:none}}
+@keyframes ds-shimmer{to{background-position:-200% 0}}
+@media (prefers-reduced-motion:reduce){.ds-spinner,.ds-skeleton-line,.ds-skeleton-methods span,.ds-skeleton-days span,.ds-skeleton-slots span{animation:none}.ds-btn{transition:none}}
 `;

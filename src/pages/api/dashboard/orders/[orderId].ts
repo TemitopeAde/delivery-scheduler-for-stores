@@ -14,7 +14,7 @@ export const GET: APIRoute = handler('dashboard', 'orders.get', async (_request,
   json(await orderDetail(orderIdOf(params))),
 );
 
-/** PATCH changes app-owned scheduling fields only; the Wix order is never modified. */
+/** PATCH changes the app schedule and mirrors reschedules to the Wix order's app fields. */
 export const PATCH: APIRoute = handler('dashboard', 'orders.patch', async (request, { params }) => {
   const patch = orderPatchSchema.parse(await readJson(request));
   return json({ order: await patchOrder(orderIdOf(params), patch) });

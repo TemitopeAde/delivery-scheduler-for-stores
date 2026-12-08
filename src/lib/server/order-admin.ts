@@ -11,6 +11,8 @@ import { getReservation, insertReservation, type Reservation } from './reservati
 import { getScheduledOrder, saveScheduledOrder, type ScheduledOrder } from './scheduled-orders-repo';
 import { loadSettings } from './settings-repo';
 import { sendScheduleNotification } from './schedule-notifications';
+import { fetchOrder } from './order-snapshot';
+import { writeScheduleToWixOrder } from './order-sync';
 
 async function requireOrder(orderId: string): Promise<ScheduledOrder> {
   const order = await getScheduledOrder(orderId);
@@ -155,6 +157,8 @@ export async function patchOrder(
   if (patch.merchantNotes !== undefined) order = { ...order, merchantNotes: patch.merchantNotes };
   const saved = await saveScheduledOrder(order);
   if (patch.reschedule) {
+    const wixOrder = await fetchOrder(saved.orderId);
+    if (wixOrder) await writeScheduleToWixOrder(wixOrder, saved);
     await sendScheduleNotification({
       kind: 'scheduleChanged',
       order: saved,

@@ -160,8 +160,7 @@ function renderContext(vm: ViewModel): string {
 function renderStatus(vm: ViewModel): string {
   const m = vm.payload.messages;
   if (vm.status === 'offline') return `<div class="ds-alert" role="status">${e(m['state.offline'])}</div>`;
-  if (vm.status === 'loading') return `<div class="ds-loading-overlay" role="status" aria-label="${e(m['state.loading'])}"><span class="ds-spinner" aria-hidden="true"></span></div>`;
-  if (vm.status === 'saving') return `<p class="ds-muted" role="status"><span class="ds-spinner" aria-hidden="true"></span>${e(m['state.saving'])}</p>`;
+  if (vm.status === 'loading') return `<div class="ds-loading-overlay"><span class="ds-spinner" aria-hidden="true"></span></div>`;
   if (vm.status === 'error' || vm.errorKey) {
     return `<div class="ds-alert" data-tone="error" role="alert">${e(m[vm.errorKey ?? 'state.error'])} <button type="button" class="ds-link" data-action="retry">${e(m['state.retry'])}</button></div>`;
   }
@@ -170,8 +169,7 @@ function renderStatus(vm: ViewModel): string {
 
 function renderHeader(vm: ViewModel): string {
   const m = vm.payload.messages;
-  const tag = vm.payload.required ? m['widget.required'] : m['widget.optional'];
-  return `<div class="ds-head"><h3 class="ds-title">${e(m['widget.title'])}</h3><span class="ds-tag">${e(tag)}</span></div>
+  return `<div class="ds-head"><h3 class="ds-title">${e(m['widget.title'])}</h3></div>
     ${m['widget.subtitle'] ? `<p class="ds-muted">${e(m['widget.subtitle'])}</p>` : ''}
     ${m['widget.helper'] ? `<p class="ds-muted">${e(m['widget.helper'])}</p>` : ''}`;
 }
@@ -211,6 +209,16 @@ export function renderWidget(vm: ViewModel, launcher = false): string {
     ${renderStatus(vm)}`);
 }
 
-export function renderPlaceholder(messages: Messages, text: MessageKey): string {
-  return `<div class="ds ds-placeholder is-loading"><div class="ds-loading-overlay" role="status" aria-label="${e(messages[text])}"><span class="ds-spinner" aria-hidden="true"></span></div></div>`;
+export function renderPlaceholder(): string {
+  return `<div class="ds ds-placeholder" aria-hidden="true">
+    <div class="ds-skeleton">
+      <div class="ds-skeleton-line ds-skeleton-title"></div>
+      <div class="ds-skeleton-methods"><span></span><span></span></div>
+      <div class="ds-skeleton-calendar">
+        <div class="ds-skeleton-line ds-skeleton-month"></div>
+        <div class="ds-skeleton-days">${Array.from({ length: 35 }, () => '<span></span>').join('')}</div>
+      </div>
+      <div class="ds-skeleton-slots"><span></span><span></span><span></span></div>
+    </div>
+  </div>`;
 }

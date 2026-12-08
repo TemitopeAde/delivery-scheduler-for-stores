@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import ReactDOM from 'react-dom/client';
+import { Toaster, toast } from 'sonner';
+import sonnerStyles from 'sonner/dist/styles.css?inline';
 import { httpClient } from '@wix/essentials';
 import reactToWebComponent from 'react-to-webcomponent';
 import { DEFAULT_SETTINGS } from '../../../../lib/defaults';
@@ -23,12 +25,13 @@ class WidgetApiError extends Error {
   constructor(
     readonly code: string,
     readonly status: number,
+    readonly requestId?: string,
   ) {
     super(code);
   }
 }
 
-const API_TIMEOUT_MS = 12_000;
+const API_TIMEOUT_MS = 30_000;
 const APP_ORIGIN = new URL(import.meta.url).origin;
 const WIDGET_LOG_PREFIX = '[Delivery Scheduler]';
 
@@ -76,6 +79,11 @@ const DeliverySchedulerPicker = ({
 }: DeliverySchedulerPickerProps) => {
   const [vm, setVmState] = useState<ViewModel | null>(null);
   const [loadError, setLoadError] = useState(false);
+  const toastScope = React.useId();
+  const savingToastRef = useRef<string | number | null>(null);
+  useEffect(() => () => {
+    if (savingToastRef.current !== null) toast.dismiss(savingToastRef.current);
+  }, []);
   const vmRef = useRef<ViewModel | null>(null);
   const propsRef = useRef<DeliverySchedulerPickerProps>({});
   const loadSeqRef = useRef(0);
@@ -167,11 +175,21 @@ const DeliverySchedulerPicker = ({
           });
           const body: unknown = await response.json().catch(() => null);
           if (!response.ok) {
-            const code =
-              body && typeof body === 'object' && 'error' in body
-                ? String((body as { error?: { code?: unknown } }).error?.code ?? 'INTERNAL')
-                : 'INTERNAL';
-            throw new WidgetApiError(code, response.status);
+            const errorBody = body && typeof body === 'object' && 'error' in body
+              ? (body as { error?: { code?: unknown } }).error
+              : undefined;
+            const code = String(errorBody?.code ?? 'INTERNAL');
+            const requestId = body && typeof body === 'object' && 'requestId' in body
+              ? String((body as { requestId?: unknown }).requestId ?? '')
+              : undefined;
+            widgetLog('availability:http-error', {
+              checkoutId: shortId(checkoutIdValue),
+              status: response.status,
+              code,
+              requestId: requestId || null,
+              seq,
+            });
+            throw new WidgetApiError(code, response.status, requestId);
           }
           payload = body as WidgetPayload;
           widgetLog('availability:payload', {
@@ -222,7 +240,9 @@ const DeliverySchedulerPicker = ({
         if (seq !== loadSeqRef.current) return;
         widgetLog('availability:error', {
           checkoutId: shortId(checkoutIdValue),
-          error: error instanceof Error ? error.message : String(error),
+          error: error instanceof WidgetApiError ? error.code : error instanceof Error ? error.message : String(error),
+          status: error instanceof WidgetApiError ? error.status : null,
+          requestId: error instanceof WidgetApiError ? error.requestId ?? null : null,
           seq,
         });
         console.error('Delivery Scheduler: failed to load availability', error);
@@ -239,6 +259,10 @@ const DeliverySchedulerPicker = ({
       const checkoutIdValue = propsRef.current.checkoutId;
       if (!current?.method || current.status === 'saving' || !checkoutIdValue) return;
       update({ status: 'saving', errorKey: null });
+      const toastId = toast.loading(current.payload.messages['state.saving'], {
+        toasterId: `${toastScope}-picker`, dismissible: false,
+      });
+      savingToastRef.current = toastId;
       try {
         const url = new URL('/api/reservations/hold', APP_ORIGIN);
         const controller = new AbortController();
@@ -273,28 +297,38 @@ const DeliverySchedulerPicker = ({
         } finally {
           window.clearTimeout(timer);
         }
-        update({ hold: nextHold, editing: false, status: 'ready' });
+        // Keep the saving feedback visible until checkout has refreshed.
         const messages = current.payload.messages;
         announce(
           `${format(messages['selection.confirmedDateOnly'], { date: formatDate(localDate, current.payload.locale, 'full') })}. ${format(messages['selection.expiresSoon'], { minutes: current.payload.holdMinutes })}`,
         );
-        dialogRef.current?.close();
-        focusAfterRenderRef.current = '[data-action="change"]';
+
         try {
           const refresh = propsRef.current.onRefreshCheckout;
           if (typeof refresh === 'function') await (refresh as () => unknown)();
         } catch (error) {
           console.error('Delivery Scheduler: checkout refresh failed', error);
         }
+        update({ hold: nextHold, editing: false, status: 'ready' });
+        toast.dismiss(toastId);
+        savingToastRef.current = null;
+        dialogRef.current?.close();
+        focusAfterRenderRef.current = '[data-action="change"]';
+        toast.success(format(messages['selection.confirmedDateOnly'], {
+          date: formatDate(localDate, current.payload.locale, 'full'),
+        }), { toasterId: `${toastScope}-checkout` });
       } catch (error) {
+        toast.dismiss(toastId);
+        savingToastRef.current = null;
         const code = error instanceof WidgetApiError ? error.code : 'INTERNAL';
         const errorKey = ERROR_KEYS[code] ?? 'error.generic';
         update({ status: 'ready', errorKey });
         announce(current.payload.messages[errorKey]);
+        toast.error(current.payload.messages[errorKey], { toasterId: `${toastScope}-${dialogRef.current?.open ? 'picker' : 'checkout'}` });
         if (code in ERROR_KEYS) void load(current.method);
       }
     },
-    [announce, load, update],
+    [announce, load, update, toastScope],
   );
 
   const release = useCallback(async () => {
@@ -381,6 +415,7 @@ const DeliverySchedulerPicker = ({
       const target = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-action]');
       if (!target || target.getAttribute('aria-disabled') === 'true') return;
       const current = vmRef.current;
+      if (current?.status === 'saving') return;
       switch (target.dataset.action) {
         case 'retry':
           setVm((previous) => (previous ? { ...previous, errorKey: null } : null));
@@ -427,7 +462,7 @@ const DeliverySchedulerPicker = ({
       const target = event.target as HTMLElement | null;
       const date = target?.dataset.date;
       const current = vmRef.current;
-      if (!date || !current) return;
+      if (!date || !current || current.status === 'saving') return;
       const moves: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
       const rtl = getComputedStyle(target).direction === 'rtl';
       let next: string | null = null;
@@ -556,8 +591,8 @@ const DeliverySchedulerPicker = ({
   } else if (!vm) {
     html = loadError
       ? `<div class="ds"><div class="ds-alert" data-tone="error" role="alert">${escapeHtml(messages['state.error'])} <button type="button" class="ds-link" data-action="retry">${escapeHtml(messages['state.retry'])}</button></div></div>`
-      : renderPlaceholder(messages, 'state.loading');
-  } else if (!vm.payload.enabled && !vm.payload.required) {
+      : renderPlaceholder();
+  } else if (!vm.payload.schedulerEnabled || (!vm.payload.enabled && !vm.payload.required)) {
     html = '';
   } else {
     html = renderWidget({
@@ -569,7 +604,8 @@ const DeliverySchedulerPicker = ({
 
   return (
     <>
-      <style>{WIDGET_CSS}</style>
+      <style>{WIDGET_CSS + sonnerStyles}</style>
+      <Toaster id={`${toastScope}-checkout`} position="bottom-center" richColors dir={isRtl(activeLocale) ? 'rtl' : 'ltr'} />
       {html && (
         <>
           <div
@@ -587,12 +623,14 @@ const DeliverySchedulerPicker = ({
             aria-label={messages['widget.title']}
             dir={isRtl(activeLocale) ? 'rtl' : 'ltr'}
             lang={activeLocale}
+            onCancel={(event) => { if (vmRef.current?.status === 'saving') event.preventDefault(); }}
             onClose={() => launcherRef.current?.querySelector<HTMLButtonElement>('[data-action="change"], [data-action="open"]')?.focus()}
           >
-            <button type="button" className="ds-btn ds-icon ds-close" aria-label={messages['widget.close']} onClick={() => dialogRef.current?.close()}>
+            <button type="button" className="ds-btn ds-icon ds-close" disabled={vm?.status === 'saving'} aria-label={messages['widget.close']} onClick={() => dialogRef.current?.close()}>
               <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
             </button>
-            <div ref={contentRef} onClick={handleClick} onKeyDown={handleKeyDown} dangerouslySetInnerHTML={{ __html: html }} />
+            <Toaster id={`${toastScope}-picker`} position="bottom-center" richColors dir={isRtl(activeLocale) ? 'rtl' : 'ltr'} />
+            <div aria-busy={vm?.status === 'saving'} ref={contentRef} onClick={handleClick} onKeyDown={handleKeyDown} dangerouslySetInnerHTML={{ __html: html }} />
           </dialog>
         </>
       )}
