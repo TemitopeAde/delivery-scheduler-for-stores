@@ -80,7 +80,7 @@ export async function widgetPayload(args: {
   }
 
   const payload = {
-    schedulerEnabled: settings.configured && settings.enabled,
+    schedulerEnabled: plan === 'pro' && settings.configured && settings.enabled,
     enabled,
     required: isSchedulingRequired(ctx, checkoutCtx.items),
     settingsRevision: settings.settingsRevision,

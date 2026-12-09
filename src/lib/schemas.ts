@@ -178,7 +178,6 @@ export const notificationSettingsSchema = z.object({
   scheduleChanged: z.boolean(),
   needsReview: z.boolean(),
   upcomingSummary: z.boolean(),
-  merchantEmail: z.union([z.literal(''), z.email()]),
 });
 
 export const settingsInputSchema = z

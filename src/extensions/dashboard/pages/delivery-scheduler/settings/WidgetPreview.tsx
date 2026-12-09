@@ -1,5 +1,5 @@
 import React from 'react';
-import { Box, Text } from '@wix/design-system';
+import { Text } from '@wix/design-system';
 import { DEFAULT_SETTINGS } from '../../../../../lib/defaults';
 import type { SettingsInput } from '../../../../../lib/schemas';
 import { renderPreviewHtml } from '../../../../../widget/preview';
@@ -21,9 +21,16 @@ export const WidgetPreview = ({ value }: { value: SettingsInput }) => {
     console.error('Preview render failed', error);
   }
   return (
-    <Box direction="vertical" gap="SP2">
+    <div className="ds-preview">
+      <div className="ds-preview__frame">
+        <div className="ds-preview__bar" aria-hidden="true">
+          <span />
+          <span />
+          <span />
+        </div>
+        <div className="ds-preview__canvas" dangerouslySetInnerHTML={{ __html: html }} />
+      </div>
       <Text size="tiny" secondary>{t('settings.previewNote')}</Text>
-      <div dangerouslySetInnerHTML={{ __html: html }} />
-    </Box>
+    </div>
   );
 };

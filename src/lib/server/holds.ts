@@ -133,7 +133,7 @@ export async function createHold(req: HoldRequest, now = new Date()): Promise<Pu
   }
   const ctx = await loadSchedulingContext(checkoutCtx.items);
   const { settings, plan, rules } = ctx;
-  if (!settings.configured || !settings.enabled) {
+  if (plan !== 'pro' || !settings.configured || !settings.enabled) {
     throw new AppError('SCHEDULING_DISABLED', 'Scheduling is not available right now.');
   }
   if (req.settingsRevision !== settings.settingsRevision) {

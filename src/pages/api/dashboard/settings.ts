@@ -11,6 +11,9 @@ const putSchema = z.object({ expectedRevision: z.number().int().min(0), settings
 
 /** Pro-only settings are rejected server-side, whatever the client shows. */
 function assertPlanAllows(input: SettingsInput, plan: 'basic' | 'pro'): void {
+  if (input.enabled && plan !== 'pro') {
+    throw new AppError('PLAN_REQUIRED', 'Upgrade to Pro or start a Pro free trial to enable scheduling.');
+  }
   if (plan === 'pro') return;
   const blocked: string[] = [];
   if (input.slots.defaultCapacity > 0) blocked.push('slot capacity');
@@ -27,7 +30,10 @@ function assertPlanAllows(input: SettingsInput, plan: 'basic' | 'pro'): void {
 
 export const GET: APIRoute = handler('dashboard', 'settings.get', async () => {
   const [settings, entitlement] = await Promise.all([loadSettings(), resolveEntitlement()]);
-  return json({ settings, entitlement });
+  return json({
+    settings: entitlement.plan === 'pro' ? settings : { ...settings, enabled: false },
+    entitlement,
+  });
 });
 
 export const PUT: APIRoute = handler('dashboard', 'settings.put', async (request) => {

@@ -237,14 +237,11 @@ export type DashboardMessageKey =
   | 'settings.closureLabel'
   | 'settings.addClosure'
   | 'settings.to'
-  | 'settings.emailWarningTitle'
-  | 'settings.emailWarning'
   | 'settings.notifCustomerScheduled'
   | 'settings.notifMerchantNewOrder'
   | 'settings.notifScheduleChanged'
   | 'settings.notifNeedsReview'
   | 'settings.notifUpcomingSummary'
-  | 'settings.merchantEmail'
   | 'settings.font'
   | 'settings.fontNote'
   | 'settings.fontSize'
@@ -275,6 +272,49 @@ export type DashboardMessageKey =
   | 'settings.addSpecialHours'
   | 'settings.addHours'
   | 'settings.remove'
+  | 'settings.generalDesc'
+  | 'settings.scheduleDesc'
+  | 'settings.closuresDesc'
+  | 'settings.deliveryDesc'
+  | 'settings.pickupDesc'
+  | 'settings.notificationsDesc'
+  | 'settings.appearanceDesc'
+  | 'settings.resetDesc'
+  | 'settings.jumpTo'
+  | 'settings.groupBookingWindow'
+  | 'settings.groupTimeSlots'
+  | 'settings.groupLocation'
+  | 'settings.groupAvailability'
+  | 'settings.groupLimits'
+  | 'settings.groupTypography'
+  | 'settings.groupColors'
+  | 'settings.groupLayout'
+  | 'settings.groupLanguage'
+  | 'settings.requirementDesc'
+  | 'settings.minNoticeDesc'
+  | 'settings.maxDaysAheadDesc'
+  | 'settings.sameDayDesc'
+  | 'settings.customerChoosesDesc'
+  | 'settings.slotStartEvery'
+  | 'settings.slotBufferDesc'
+  | 'settings.slotCapacityDesc'
+  | 'settings.dailyCapacityDesc'
+  | 'settings.weeklyHoursDesc'
+  | 'settings.specialHoursDesc'
+  | 'settings.blockedDatesDesc'
+  | 'settings.methodOn'
+  | 'settings.methodOff'
+  | 'settings.methodOffNote'
+  | 'settings.open'
+  | 'settings.applyToAll'
+  | 'settings.notifMerchantNewOrderDesc'
+  | 'settings.notifScheduleChangedDesc'
+  | 'settings.notifNeedsReviewDesc'
+  | 'settings.customColorsDesc'
+  | 'settings.showCustomText'
+  | 'settings.hideCustomText'
+  | 'plan.startTrial'
+  | 'plan.upgrade'
   // Plan Card
   | 'plan.current'
   | 'plan.basic'
@@ -592,14 +632,11 @@ export const DASHBOARD_EN: DashboardMessages = {
   'settings.closureLabel': 'Label (optional)',
   'settings.addClosure': 'Add closure period',
   'settings.to': 'to',
-  'settings.emailWarningTitle': "Email delivery isn't active yet",
-  'settings.emailWarning': 'These preferences are saved now, but no emails are sent until the Wix email API this app will use has been verified for your site. Orders that need attention always appear on the Overview and Orders pages.',
   'settings.notifCustomerScheduled': 'Customer: order scheduled',
   'settings.notifMerchantNewOrder': 'Merchant: new scheduled order',
-  'settings.notifScheduleChanged': 'Customer: schedule changed by you',
+  'settings.notifScheduleChanged': 'Merchant: scheduled order changed',
   'settings.notifNeedsReview': 'Merchant: schedule needs review',
   'settings.notifUpcomingSummary': 'Merchant: upcoming fulfilment summary',
-  'settings.merchantEmail': 'Merchant notification email',
   'settings.font': 'Font',
   'settings.fontNote': 'Web-safe fonts only, so the widget never waits for a font download at checkout.',
   'settings.fontSize': 'Font size (px)',
@@ -630,6 +667,49 @@ export const DASHBOARD_EN: DashboardMessages = {
   'settings.addSpecialHours': 'Add special hours',
   'settings.addHours': 'Add hours',
   'settings.remove': 'Remove',
+  'settings.generalDesc': 'Turn scheduling on and set the basics every order uses.',
+  'settings.scheduleDesc': 'How far ahead customers can book and how time slots are built.',
+  'settings.closuresDesc': 'Dates when nothing can be scheduled, for both delivery and pickup.',
+  'settings.deliveryDesc': 'Hours, dates and limits for orders you deliver.',
+  'settings.pickupDesc': 'Where and when customers collect their orders.',
+  'settings.notificationsDesc': 'Choose which emails are sent when scheduled orders arrive or change.',
+  'settings.appearanceDesc': "Match the checkout widget to your store's look and language.",
+  'settings.resetDesc': 'Restore every setting except the time zone to its default. Nothing is saved until you click Save.',
+  'settings.jumpTo': 'Jump to section',
+  'settings.groupBookingWindow': 'Booking window',
+  'settings.groupTimeSlots': 'Time slots',
+  'settings.groupLocation': 'Pickup location',
+  'settings.groupAvailability': 'Availability',
+  'settings.groupLimits': 'Limits',
+  'settings.groupTypography': 'Typography',
+  'settings.groupColors': 'Colors',
+  'settings.groupLayout': 'Layout',
+  'settings.groupLanguage': 'Language & formats',
+  'settings.requirementDesc': 'Decide which orders must have a delivery or pickup time.',
+  'settings.minNoticeDesc': 'Lead time you need before the earliest bookable time.',
+  'settings.maxDaysAheadDesc': 'The furthest date customers can choose.',
+  'settings.sameDayDesc': 'Let customers book for today when there is enough notice.',
+  'settings.customerChoosesDesc': 'Offer specific time windows, or let customers pick a date only.',
+  'settings.slotStartEvery': 'New slot starts every (minutes)',
+  'settings.slotBufferDesc': 'Free time kept between back-to-back slots.',
+  'settings.slotCapacityDesc': 'Maximum orders in one slot. 0 means unlimited.',
+  'settings.dailyCapacityDesc': 'Maximum orders on one day. 0 means unlimited.',
+  'settings.weeklyHoursDesc': 'When this method is available on a normal week.',
+  'settings.specialHoursDesc': 'Different hours for specific dates, like a holiday eve.',
+  'settings.blockedDatesDesc': 'Dates that can never be booked.',
+  'settings.methodOn': 'On',
+  'settings.methodOff': 'Off',
+  'settings.methodOffNote': "{method} is off, so customers can't choose it at checkout. Turn it on to set hours and limits.",
+  'settings.open': 'Open',
+  'settings.applyToAll': "Copy Monday's hours to every day",
+  'settings.notifMerchantNewOrderDesc': 'Email me when a customer places a scheduled order.',
+  'settings.notifScheduleChangedDesc': 'Email me when the date or time of an order changes.',
+  'settings.notifNeedsReviewDesc': 'Email me when an order needs a schedule check, for example after a closure is added.',
+  'settings.customColorsDesc': 'When off, the widget follows the colors and corner radius of your checkout theme.',
+  'settings.showCustomText': 'Edit widget text',
+  'settings.hideCustomText': 'Hide widget text',
+  'plan.startTrial': 'Start free trial',
+  'plan.upgrade': 'Upgrade to Pro',
   'plan.current': 'Current plan',
   'plan.basic': 'Basic',
   'plan.pro': 'Pro',
@@ -906,14 +986,11 @@ export const DASHBOARD_ES = createTranslation({
   'settings.closureLabel': 'Etiqueta (opcional)',
   'settings.addClosure': 'Añadir periodo de cierre',
   'settings.to': 'hasta',
-  'settings.emailWarningTitle': 'El envío de emails aún no está activo',
-  'settings.emailWarning': 'Estas preferencias quedan guardadas, pero los correos se activarán en una versión futura.',
   'settings.notifCustomerScheduled': 'Cliente: pedido programado',
   'settings.notifMerchantNewOrder': 'Vendedor: nuevo pedido programado',
-  'settings.notifScheduleChanged': 'Cliente: horario modificado por el vendedor',
+  'settings.notifScheduleChanged': 'Vendedor: horario del pedido modificado',
   'settings.notifNeedsReview': 'Vendedor: pedido necesita revisión',
   'settings.notifUpcomingSummary': 'Vendedor: resumen de próximas entregas',
-  'settings.merchantEmail': 'Correo de notificaciones del vendedor',
   'settings.font': 'Tipografía',
   'settings.fontNote': 'Fuentes web estándar seguras para un checkout ultrarrápido.',
   'settings.fontSize': 'Tamaño de fuente (px)',

@@ -75,7 +75,6 @@ export const DEFAULT_SETTINGS_INPUT: SettingsInput = {
     scheduleChanged: true,
     needsReview: true,
     upcomingSummary: false,
-    merchantEmail: '',
   },
 };
 

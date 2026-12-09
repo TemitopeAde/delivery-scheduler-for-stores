@@ -26,7 +26,7 @@ export async function loadSchedulingContext(items: PurchaseItem[]): Promise<Sche
  */
 export function isSchedulingRequired(ctx: SchedulingContext, items: PurchaseItem[]): boolean {
   const { settings, plan, rules } = ctx;
-  if (!settings.configured || !settings.enabled || items.length === 0) return false;
+  if (plan !== 'pro' || !settings.configured || !settings.enabled || items.length === 0) return false;
   switch (settings.requiredMode) {
     case 'all':
       return true;
