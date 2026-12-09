@@ -212,12 +212,19 @@ const SettingsSections = ({ initialData }: { initialData: Loaded }) => {
   const { page, field } = useSettingsField(initialData);
   const { t } = useDashboardI18n();
   const value = field.value;
-  const plan = (page.settings ?? initialData).entitlement.plan;
+  const { plan, freeTrialAvailable, instanceId } = (page.settings ?? initialData).entitlement;
+  const freeTrialInstanceId = freeTrialAvailable ? instanceId : null;
   const update = (patch: Partial<SettingsInput>) => field.onChange({ ...value, ...patch });
   const props = { value, update, plan };
 
   const sections: SectionDef[] = [
-    { id: 'settings-general', icon: <SettingsIcon />, title: t('settings.general'), description: t('settings.generalDesc'), body: <GeneralSection {...props} /> },
+    {
+      id: 'settings-general',
+      icon: <SettingsIcon />,
+      title: t('settings.general'),
+      description: t('settings.generalDesc'),
+      body: <GeneralSection {...props} freeTrialInstanceId={freeTrialInstanceId} />,
+    },
     { id: 'settings-schedule', icon: <DateAndTime />, title: t('settings.schedule'), description: t('settings.scheduleDesc'), body: <ScheduleSection {...props} /> },
     {
       id: 'settings-delivery',
@@ -226,7 +233,7 @@ const SettingsSections = ({ initialData }: { initialData: Loaded }) => {
       description: t('settings.deliveryDesc'),
       suffix: <MethodToggle {...props} method="delivery" />,
       off: !value.delivery.enabled,
-      body: <MethodSection {...props} method="delivery" />,
+      body: <MethodSection {...props} method="delivery" freeTrialInstanceId={freeTrialInstanceId} />,
     },
     {
       id: 'settings-pickup',
@@ -235,7 +242,7 @@ const SettingsSections = ({ initialData }: { initialData: Loaded }) => {
       description: t('settings.pickupDesc'),
       suffix: <MethodToggle {...props} method="pickup" />,
       off: !value.pickup.enabled,
-      body: <MethodSection {...props} method="pickup" />,
+      body: <MethodSection {...props} method="pickup" freeTrialInstanceId={freeTrialInstanceId} />,
     },
     { id: 'settings-closures', icon: <Block />, title: t('settings.closures'), description: t('settings.closuresDesc'), body: <ClosuresSection {...props} /> },
     { id: 'settings-notifications', icon: <Notification />, title: t('settings.notifications'), description: t('settings.notificationsDesc'), body: <NotificationsSection {...props} /> },

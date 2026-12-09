@@ -3,6 +3,7 @@ import { Box, Dropdown } from '@wix/design-system';
 import { REQUIRED_MODES } from '../../../../../lib/schemas';
 import { NumberField, SelectField, SettingGroup, SettingRow, ToggleField, proLabel, type SectionProps } from './fields';
 import { useDashboardI18n } from '../LanguageContext';
+import { StartFreeTrialButton } from '../StartFreeTrialButton';
 
 function timeZones(): string[] {
   try {
@@ -12,9 +13,12 @@ function timeZones(): string[] {
   }
 }
 
-export const GeneralSection = ({ value, update, plan }: SectionProps) => {
+export const GeneralSection = ({
+  value, update, plan, freeTrialInstanceId,
+}: SectionProps & { freeTrialInstanceId: string | null }) => {
   const { t } = useDashboardI18n();
   const zones = React.useMemo(timeZones, []);
+  const isPro = plan === 'pro';
 
   const requiredLabels = {
     all: t('settings.reqAll'),
@@ -26,10 +30,11 @@ export const GeneralSection = ({ value, update, plan }: SectionProps) => {
     <SettingGroup>
       <ToggleField
         label={proLabel(t('settings.enabled'), plan, true)}
-        checked={plan === 'pro' && value.enabled}
+        checked={isPro && value.enabled}
         onChange={(enabled) => update({ enabled })}
-        disabled={plan !== 'pro'}
+        disabled={!isPro}
         info={t('settings.enabledInfo')}
+        action={!isPro && freeTrialInstanceId ? <StartFreeTrialButton instanceId={freeTrialInstanceId} /> : undefined}
       />
       <SelectField
         label={proLabel(t('settings.requirement'), plan, value.requiredMode === 'selectedProducts')}

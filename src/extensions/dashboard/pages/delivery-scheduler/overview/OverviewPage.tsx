@@ -8,6 +8,7 @@ import { CHECKOUT_PLUGIN_PLACEMENT, SITE_PLUGIN_ID } from '../../../../../lib/co
 import { api, type Overview } from '../dashboard-api';
 import { getMethodLabel, displayDate } from '../labels';
 import { SectionTabs } from '../SectionTabs';
+import { StartFreeTrialButton } from '../StartFreeTrialButton';
 import { OfflineNotice } from './OfflineNotice';
 import { useDashboardI18n } from '../LanguageContext';
 
@@ -17,6 +18,8 @@ export const OverviewPage = () => {
   const [data, setData] = React.useState<Overview | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [adding, setAdding] = React.useState(false);
+  const showAddToCheckout = data?.widgetPlacement !== 'placed';
+  const freeTrialInstanceId = data?.freeTrialInstanceId;
 
   const load = React.useCallback(async () => {
     setError(null);
@@ -50,7 +53,16 @@ export const OverviewPage = () => {
     <div className="scheduler-overview">
       <header className="scheduler-heading">
         <div><h1>{t('overview.title')}</h1><p>{t('overview.subtitle')}</p></div>
-        {data?.widgetPlacement !== 'placed' && <Button onClick={() => void addToCheckout()} disabled={adding}>{adding ? t('overview.addingToCheckout') : t('overview.addToCheckout')}</Button>}
+        {(showAddToCheckout || freeTrialInstanceId) && (
+          <Box className="flex-wrap" gap="SP2">
+            {showAddToCheckout && (
+              <Button onClick={() => void addToCheckout()} disabled={adding}>
+                {adding ? t('overview.addingToCheckout') : t('overview.addToCheckout')}
+              </Button>
+            )}
+            {freeTrialInstanceId && <StartFreeTrialButton instanceId={freeTrialInstanceId} />}
+          </Box>
+        )}
       </header>
       <div className="scheduler-stack">
             {error && (

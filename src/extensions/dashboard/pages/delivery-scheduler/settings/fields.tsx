@@ -137,17 +137,25 @@ export const ToggleField = ({
   onChange,
   disabled,
   info,
+  action,
 }: {
   label: React.ReactNode;
   checked: boolean;
   onChange: (v: boolean) => void;
   disabled?: boolean;
   info?: React.ReactNode;
+  action?: React.ReactNode;
 }) => {
   const id = React.useId();
+  const toggle = <ToggleSwitch id={id} checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />;
   return (
     <SettingRow label={label} description={info} htmlFor={id}>
-      <ToggleSwitch id={id} checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+      {action ? (
+        <Box direction="vertical" align="right" gap="SP2">
+          {toggle}
+          {action}
+        </Box>
+      ) : toggle}
     </SettingRow>
   );
 };

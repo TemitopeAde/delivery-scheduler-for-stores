@@ -1,9 +1,9 @@
 import React from 'react';
-import { Badge, Box, Button, SectionHelper, Text } from '@wix/design-system';
+import { Badge, Box, SectionHelper, Text } from '@wix/design-system';
 import { CheckmarkSmall, PremiumSmall } from '@wix/wix-ui-icons-common/lazy';
 import type { Entitlement } from '../dashboard-api';
 import { useDashboardI18n } from '../LanguageContext';
-import { APP_ID } from '../../../../../lib/constants';
+import { StartFreeTrialButton } from '../StartFreeTrialButton';
 
 export const PlanCard = ({ entitlement }: { entitlement: Entitlement | null }) => {
   const { t, locale } = useDashboardI18n();
@@ -56,17 +56,7 @@ export const PlanCard = ({ entitlement }: { entitlement: Entitlement | null }) =
             </ul>
           </div>
           {entitlement.freeTrialAvailable && entitlement.instanceId ? (
-            <Button
-              as="a"
-              skin="premium"
-              fullWidth
-              prefixIcon={<PremiumSmall />}
-              href={`https://www.wix.com/apps/upgrade/${APP_ID}?appInstanceId=${encodeURIComponent(entitlement.instanceId)}`}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {t('plan.startTrial')}
-            </Button>
+            <StartFreeTrialButton instanceId={entitlement.instanceId} fullWidth />
           ) : (
             <Text size="tiny" secondary>{t('plan.upgradeNote')}</Text>
           )}

@@ -98,6 +98,7 @@ export async function overview(now = new Date()) {
     configured: settings.configured,
     enabled: settings.enabled,
     plan: entitlement.plan,
+    freeTrialInstanceId: entitlement.freeTrialAvailable ? entitlement.instanceId : null,
     widgetPlacement: placement,
     counts: {
       today: todayCount,

@@ -5,6 +5,7 @@ import { DateListEditor, DateOverridesEditor } from './DateListEditor';
 import { MutedNote, NumberField, ProBadge, SettingBlock, SettingGroup, TextField, proLabel, type SectionProps } from './fields';
 import { WeekHoursEditor } from './WeekHoursEditor';
 import { useDashboardI18n } from '../LanguageContext';
+import { StartFreeTrialButton } from '../StartFreeTrialButton';
 
 export type MethodKey = 'delivery' | 'pickup';
 
@@ -47,17 +48,30 @@ export const MethodToggle = ({ value, update, plan, method }: SectionProps & { m
   );
 };
 
-export const MethodSection = ({ value, update, plan, method }: SectionProps & { method: MethodKey }) => {
+export const MethodSection = ({
+  value, update, plan, method, freeTrialInstanceId,
+}: SectionProps & { method: MethodKey; freeTrialInstanceId: string | null }) => {
   const { t } = useDashboardI18n();
-  const { config, set } = useMethod({ value, update, method });
+  const { config, set, otherEnabled } = useMethod({ value, update, method });
   const methodName = method === 'delivery' ? t('common.delivery') : t('common.pickup');
+  const trialAction = plan !== 'pro' && otherEnabled && freeTrialInstanceId ? (
+    <Box paddingTop="SP3" paddingBottom="SP2" align="right">
+      <StartFreeTrialButton instanceId={freeTrialInstanceId} />
+    </Box>
+  ) : null;
 
   if (!config.enabled) {
-    return <MutedNote>{t('settings.methodOffNote', { method: methodName })}</MutedNote>;
+    return (
+      <>
+        {trialAction}
+        <MutedNote>{t('settings.methodOffNote', { method: methodName })}</MutedNote>
+      </>
+    );
   }
 
   return (
     <>
+      {trialAction}
       {method === 'pickup' && (
         <SettingGroup title={t('settings.groupLocation')}>
           <div className="ds-form-grid">

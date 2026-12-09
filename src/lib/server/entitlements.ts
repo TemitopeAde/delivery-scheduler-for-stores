@@ -25,7 +25,6 @@ export async function resolveEntitlement(now = new Date()): Promise<Entitlement>
     const billing = instance?.billing;
     const packageName = billing?.packageName ?? null;
     const instanceId = instance?.instanceId ?? null;
-    const freeTrialAvailable = instance?.freeTrialAvailable === true;
     const expiresAt = billing?.expirationDate ?? null;
     const freeTrialInProgress = billing?.freeTrialInfo?.status === 'IN_PROGRESS';
     const notExpired = !expiresAt || new Date(expiresAt).getTime() > now.getTime();
@@ -34,6 +33,7 @@ export async function resolveEntitlement(now = new Date()): Promise<Entitlement>
       PRO_PACKAGE_NAMES.includes(packageName) &&
       (instance?.isFree === false || freeTrialInProgress) &&
       notExpired;
+    const freeTrialAvailable = !isPro && !freeTrialInProgress && instance?.freeTrialAvailable === true;
     return { plan: isPro ? 'pro' : 'basic', packageName, instanceId, freeTrialAvailable, expiresAt, verified: true };
   } catch (error) {
     log.error('entitlement.resolve', error);
