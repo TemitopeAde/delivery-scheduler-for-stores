@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { Box, Button, Card, SkeletonGroup, SkeletonLine, SkeletonRectangle, SectionHelper } from '@wix/design-system';
+import { Box, Button, Card, Tabs, SkeletonGroup, SkeletonLine, SkeletonRectangle, SectionHelper } from '@wix/design-system';
 import { Block, DateAndTime, Delivery, Notification, Package, Paintbrush, RevertReset, Settings as SettingsIcon } from '@wix/wix-ui-icons-common/lazy';
 import { SettingsPage, useSettingsPage, useSettingsPageContext } from '@wix/patterns';
 import { useController, useForm } from '@wix/patterns/form';
@@ -203,6 +203,8 @@ type SectionDef = {
   title: string;
   description: string;
   suffix?: React.ReactNode;
+  /** Method switched off: marked with a grey dot on its tab. */
+  off?: boolean;
   body: React.ReactNode;
 };
 
@@ -223,6 +225,7 @@ const SettingsSections = ({ initialData }: { initialData: Loaded }) => {
       title: t('settings.delivery'),
       description: t('settings.deliveryDesc'),
       suffix: <MethodToggle {...props} method="delivery" />,
+      off: !value.delivery.enabled,
       body: <MethodSection {...props} method="delivery" />,
     },
     {
@@ -231,6 +234,7 @@ const SettingsSections = ({ initialData }: { initialData: Loaded }) => {
       title: t('settings.pickup'),
       description: t('settings.pickupDesc'),
       suffix: <MethodToggle {...props} method="pickup" />,
+      off: !value.pickup.enabled,
       body: <MethodSection {...props} method="pickup" />,
     },
     { id: 'settings-closures', icon: <Block />, title: t('settings.closures'), description: t('settings.closuresDesc'), body: <ClosuresSection {...props} /> },
@@ -238,86 +242,48 @@ const SettingsSections = ({ initialData }: { initialData: Loaded }) => {
     { id: 'settings-appearance', icon: <Paintbrush />, title: t('settings.appearance'), description: t('settings.appearanceDesc'), body: <AppearanceSection {...props} /> },
   ];
 
+  const [activeId, setActiveId] = React.useState(sections[0]!.id);
+  const active = sections.find((s) => s.id === activeId) ?? sections[0]!;
+
   return (
     <div className="ds-settings">
-      <SectionNav sections={sections} />
-      {sections.map((section) => (
-        <SettingsCard
-          key={section.id}
-          id={section.id}
-          icon={section.icon}
-          title={section.title}
-          description={section.description}
-          suffix={section.suffix}
-        >
-          {section.body}
+      <div className="ds-settings-tabs">
+        <Tabs
+          size="medium"
+          scrollOnOverflow
+          activeId={active.id}
+          items={sections.map((s) => ({
+            id: s.id,
+            title: s.title,
+            suffix: s.off ? <span className="ds-tab-off" title={t('settings.methodOff')} /> : undefined,
+          }))}
+          onClick={(item) => setActiveId(String(item.id))}
+        />
+      </div>
+      <div role="tabpanel" aria-label={active.title} className="ds-settings-panel">
+        <SettingsCard id={active.id} icon={active.icon} title={active.title} description={active.description} suffix={active.suffix}>
+          {active.body}
         </SettingsCard>
-      ))}
-      <SettingsCard
-        id="settings-reset"
-        icon={<RevertReset />}
-        title={t('settings.reset')}
-        description={t('settings.resetDesc')}
-        suffix={
-          <Button
-            size="small"
-            priority="secondary"
-            skin="destructive"
-            onClick={() => field.onChange({ ...DEFAULT_SETTINGS_INPUT, timezone: value.timezone })}
-          >
-            {t('settings.resetButton')}
-          </Button>
-        }
-      />
+        {active.id === 'settings-general' && (
+          <SettingsCard
+            id="settings-reset"
+            icon={<RevertReset />}
+            title={t('settings.reset')}
+            description={t('settings.resetDesc')}
+            suffix={
+              <Button
+                size="small"
+                priority="secondary"
+                skin="destructive"
+                onClick={() => field.onChange({ ...DEFAULT_SETTINGS_INPUT, timezone: value.timezone })}
+              >
+                {t('settings.resetButton')}
+              </Button>
+            }
+          />
+        )}
+      </div>
     </div>
-  );
-};
-
-/** Pill links that scroll to each card and highlight the one in view. */
-const SectionNav = ({ sections }: { sections: Array<Pick<SectionDef, 'id' | 'title'>> }) => {
-  const { t } = useDashboardI18n();
-  const [active, setActive] = React.useState(sections[0]?.id);
-  const ids = sections.map((s) => s.id).join('|');
-
-  useEffect(() => {
-    if (typeof IntersectionObserver === 'undefined') return;
-    const visible = new Map<string, number>();
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) visible.set(entry.target.id, entry.boundingClientRect.top);
-          else visible.delete(entry.target.id);
-        }
-        const first = [...visible.entries()].sort((a, b) => a[1] - b[1])[0];
-        if (first) setActive(first[0]);
-      },
-      { rootMargin: '0px 0px -60% 0px' },
-    );
-    for (const id of ids.split('|')) {
-      const el = document.getElementById(id);
-      if (el) observer.observe(el);
-    }
-    return () => observer.disconnect();
-  }, [ids]);
-
-  return (
-    <nav className="ds-section-nav" aria-label={t('settings.jumpTo')}>
-      {sections.map((s) => (
-        <a
-          key={s.id}
-          href={`#${s.id}`}
-          className={`ds-section-nav__link${active === s.id ? ' is-active' : ''}`}
-          aria-current={active === s.id ? 'true' : undefined}
-          onClick={(e) => {
-            e.preventDefault();
-            setActive(s.id);
-            document.getElementById(s.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          }}
-        >
-          {s.title}
-        </a>
-      ))}
-    </nav>
   );
 };
 

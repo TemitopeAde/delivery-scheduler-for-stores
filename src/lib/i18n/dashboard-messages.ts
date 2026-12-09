@@ -280,7 +280,6 @@ export type DashboardMessageKey =
   | 'settings.notificationsDesc'
   | 'settings.appearanceDesc'
   | 'settings.resetDesc'
-  | 'settings.jumpTo'
   | 'settings.groupBookingWindow'
   | 'settings.groupTimeSlots'
   | 'settings.groupLocation'
@@ -675,7 +674,6 @@ export const DASHBOARD_EN: DashboardMessages = {
   'settings.notificationsDesc': 'Choose which emails are sent when scheduled orders arrive or change.',
   'settings.appearanceDesc': "Match the checkout widget to your store's look and language.",
   'settings.resetDesc': 'Restore every setting except the time zone to its default. Nothing is saved until you click Save.',
-  'settings.jumpTo': 'Jump to section',
   'settings.groupBookingWindow': 'Booking window',
   'settings.groupTimeSlots': 'Time slots',
   'settings.groupLocation': 'Pickup location',
