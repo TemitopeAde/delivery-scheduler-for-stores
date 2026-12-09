@@ -35,11 +35,58 @@ const API_TIMEOUT_MS = 30_000;
 const APP_ORIGIN = new URL(import.meta.url).origin;
 const WIDGET_LOG_PREFIX = '[Delivery Scheduler]';
 
-function widgetLog(event: string, fields: Record<string, unknown> = {}): void {
+const WIDGET_SESSION = Math.random().toString(36).slice(2, 8);
+const WIDGET_STARTED_AT = typeof performance !== 'undefined' ? performance.now() : Date.now();
+let widgetLogSeq = 0;
+
+/**
+ * Structured console log for the checkout plugin. Every line carries a session
+ * id, a running sequence number and ms since load, so one checkout session can
+ * be followed end to end (filter the console on "[Delivery Scheduler]").
+ */
+function widgetLog(event: string, fields: Record<string, unknown> = {}, level: 'info' | 'warn' | 'error' = 'info'): void {
+  const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  const meta = { s: WIDGET_SESSION, n: ++widgetLogSeq, t: Math.round(now - WIDGET_STARTED_AT) };
   try {
-    console.info(`${WIDGET_LOG_PREFIX} ${event} ${JSON.stringify(fields)}`);
+    console[level](`${WIDGET_LOG_PREFIX} ${event} ${JSON.stringify({ ...meta, ...fields })}`);
   } catch {
-    console.info(`${WIDGET_LOG_PREFIX} ${event}`);
+    console[level](`${WIDGET_LOG_PREFIX} ${event}`, meta, fields);
+  }
+}
+
+function describeError(error: unknown): Record<string, unknown> {
+  if (error instanceof WidgetApiError) {
+    return { errorCode: error.code, errorStatus: error.status, requestId: error.requestId ?? null };
+  }
+  if (error instanceof Error) return { errorName: error.name, errorMessage: error.message };
+  return { errorMessage: String(error) };
+}
+
+function holdSummary(hold: PublicHold | null | undefined): Record<string, unknown> | null {
+  if (!hold) return null;
+  return {
+    reservationId: hold.reservationId,
+    status: (hold as { status?: unknown }).status ?? null,
+    method: hold.method,
+    localDate: hold.localDate,
+    slotId: hold.slotId,
+  };
+}
+
+/** Runs the checkout refresh and logs how long Wix took and whether it failed. */
+async function refreshCheckoutLogged(refresh: unknown, reason: string, checkoutId: string): Promise<void> {
+  if (typeof refresh !== 'function') {
+    widgetLog('checkout-refresh:unavailable', { reason, checkoutId: shortId(checkoutId) }, 'warn');
+    return;
+  }
+  const started = Date.now();
+  widgetLog('checkout-refresh:start', { reason, checkoutId: shortId(checkoutId) });
+  try {
+    await (refresh as () => unknown)();
+    widgetLog('checkout-refresh:done', { reason, checkoutId: shortId(checkoutId), ms: Date.now() - started });
+  } catch (error) {
+    widgetLog('checkout-refresh:failed', { reason, checkoutId: shortId(checkoutId), ms: Date.now() - started, ...describeError(error) }, 'error');
+    console.error('Delivery Scheduler: checkout refresh failed', error);
   }
 }
 
@@ -101,12 +148,14 @@ const DeliverySchedulerPicker = ({
     if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
     closeTimerRef.current = null;
     dialog.classList.remove('is-closing');
+    widgetLog('dialog:open', { alreadyOpen: dialog.open });
     if (!dialog.open) dialog.showModal();
   }, []);
 
   const closeDialog = useCallback(() => {
     const dialog = dialogRef.current;
     if (!dialog?.open || dialog.classList.contains('is-closing')) return;
+    widgetLog('dialog:close');
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
       dialog.close();
       return;
@@ -174,7 +223,10 @@ const DeliverySchedulerPicker = ({
   const load = useCallback(
     async (method: FulfilmentMethod | null, from?: string, preserveSelection = true) => {
       const checkoutIdValue = propsRef.current.checkoutId;
-      if (!checkoutIdValue) return;
+      if (!checkoutIdValue) {
+        widgetLog('availability:skipped', { reason: 'no-checkout-id', method });
+        return;
+      }
       const seq = ++loadSeqRef.current;
       widgetLog('availability:start', {
         checkoutId: shortId(checkoutIdValue),
@@ -244,7 +296,10 @@ const DeliverySchedulerPicker = ({
         } finally {
           window.clearTimeout(timer);
         }
-        if (seq !== loadSeqRef.current) return;
+        if (seq !== loadSeqRef.current) {
+          widgetLog('availability:stale-ignored', { checkoutId: shortId(checkoutIdValue), seq, latestSeq: loadSeqRef.current });
+          return;
+        }
         const previous = vmRef.current;
         const hold = payload.currentHold;
         const resolvedMethod = payload.availability?.method ?? null;
@@ -254,6 +309,17 @@ const DeliverySchedulerPicker = ({
             : null;
         const selectedDate = keepDate ?? hold?.localDate ?? null;
         const firstOpen = payload.availability?.days.find((day) => day.available)?.date;
+        widgetLog('availability:applied', {
+          checkoutId: shortId(checkoutIdValue),
+          seq,
+          preserveSelection,
+          serverHold: holdSummary(hold),
+          previousHold: holdSummary(previous?.hold),
+          selectedDate,
+          keptPreviousDate: !!keepDate,
+          required: payload.required,
+          schedulerEnabled: payload.schedulerEnabled,
+        });
         setLoadError(false);
         setVm({
           payload,
@@ -272,14 +338,17 @@ const DeliverySchedulerPicker = ({
           brand: isBrand(propsRef.current.slotBrand) ? propsRef.current.slotBrand : null,
         });
       } catch (error) {
-        if (seq !== loadSeqRef.current) return;
+        if (seq !== loadSeqRef.current) {
+          widgetLog('availability:stale-error-ignored', { checkoutId: shortId(checkoutIdValue), seq, latestSeq: loadSeqRef.current, ...describeError(error) });
+          return;
+        }
         widgetLog('availability:error', {
           checkoutId: shortId(checkoutIdValue),
           error: error instanceof WidgetApiError ? error.code : error instanceof Error ? error.message : String(error),
           status: error instanceof WidgetApiError ? error.status : null,
           requestId: error instanceof WidgetApiError ? error.requestId ?? null : null,
           seq,
-        });
+        }, 'error');
         console.error('Delivery Scheduler: failed to load availability', error);
         if (vmRef.current) update({ status: navigator.onLine === false ? 'offline' : 'error' });
         else setLoadError(true);
@@ -292,7 +361,26 @@ const DeliverySchedulerPicker = ({
     async (localDate: string, slotId: string) => {
       const current = vmRef.current;
       const checkoutIdValue = propsRef.current.checkoutId;
-      if (!current?.method || current.status === 'saving' || !checkoutIdValue) return;
+      if (!current?.method || current.status === 'saving' || !checkoutIdValue) {
+        widgetLog('hold:skipped', {
+          checkoutId: checkoutIdValue ? shortId(checkoutIdValue) : null,
+          localDate,
+          slotId,
+          hasViewModel: !!current,
+          method: current?.method ?? null,
+          status: current?.status ?? null,
+        }, 'warn');
+        return;
+      }
+      const startedAt = Date.now();
+      widgetLog('hold:start', {
+        checkoutId: shortId(checkoutIdValue),
+        method: current.method,
+        localDate,
+        slotId,
+        settingsRevision: current.payload.settingsRevision,
+        previousHold: holdSummary(current.hold),
+      });
       update({ status: 'saving', errorKey: null });
       const toastId = toast.loading(current.payload.messages['state.saving'], {
         toasterId: `${toastScope}-picker`, dismissible: false,
@@ -318,14 +406,19 @@ const DeliverySchedulerPicker = ({
             }),
           });
           const body: unknown = await response.json().catch(() => null);
+          widgetLog('hold:response', { checkoutId: shortId(checkoutIdValue), status: response.status, ok: response.ok, ms: Date.now() - startedAt });
           if (!response.ok) {
             const code =
               body && typeof body === 'object' && 'error' in body
                 ? String((body as { error?: { code?: unknown } }).error?.code ?? 'INTERNAL')
                 : 'INTERNAL';
-            throw new WidgetApiError(code, response.status);
+            const requestId = body && typeof body === 'object' && 'requestId' in body
+              ? String((body as { requestId?: unknown }).requestId ?? '') || undefined
+              : undefined;
+            throw new WidgetApiError(code, response.status, requestId);
           }
           nextHold = (body as { hold: PublicHold }).hold;
+          widgetLog('hold:created', { checkoutId: shortId(checkoutIdValue), hold: holdSummary(nextHold) });
         } catch (error) {
           if (error instanceof WidgetApiError) throw error;
           throw new WidgetApiError(controller.signal.aborted ? 'TIMEOUT' : 'NETWORK', 0);
@@ -338,13 +431,9 @@ const DeliverySchedulerPicker = ({
           `${format(messages['selection.confirmedDateOnly'], { date: formatDate(localDate, current.payload.locale, 'full') })}. ${format(messages['selection.expiresSoon'], { minutes: current.payload.holdMinutes })}`,
         );
 
-        try {
-          const refresh = propsRef.current.onRefreshCheckout;
-          if (typeof refresh === 'function') await (refresh as () => unknown)();
-        } catch (error) {
-          console.error('Delivery Scheduler: checkout refresh failed', error);
-        }
+        await refreshCheckoutLogged(propsRef.current.onRefreshCheckout, 'hold', checkoutIdValue);
         update({ hold: nextHold, editing: false, status: 'ready' });
+        widgetLog('hold:success', { checkoutId: shortId(checkoutIdValue), reservationId: nextHold.reservationId, ms: Date.now() - startedAt });
         toast.dismiss(toastId);
         savingToastRef.current = null;
         closeDialog();
@@ -357,6 +446,15 @@ const DeliverySchedulerPicker = ({
         savingToastRef.current = null;
         const code = error instanceof WidgetApiError ? error.code : 'INTERNAL';
         const errorKey = ERROR_KEYS[code] ?? 'error.generic';
+        widgetLog('hold:error', {
+          checkoutId: shortId(checkoutIdValue),
+          localDate,
+          slotId,
+          errorKey,
+          willReload: code in ERROR_KEYS,
+          ms: Date.now() - startedAt,
+          ...describeError(error),
+        }, 'error');
         update({ status: 'ready', errorKey });
         announce(current.payload.messages[errorKey]);
         toast.error(current.payload.messages[errorKey], { toasterId: `${toastScope}-${dialogRef.current?.open ? 'picker' : 'checkout'}` });
@@ -370,7 +468,25 @@ const DeliverySchedulerPicker = ({
     const current = vmRef.current;
     const checkoutIdValue = propsRef.current.checkoutId;
     const reservationId = current?.hold?.reservationId;
-    if (!current || !checkoutIdValue || !reservationId || current.status === 'saving') return;
+    if (!current || !checkoutIdValue || !reservationId || current.status === 'saving') {
+      widgetLog('release:skipped', {
+        checkoutId: checkoutIdValue ? shortId(checkoutIdValue) : null,
+        hasViewModel: !!current,
+        reservationId: reservationId ?? null,
+        status: current?.status ?? null,
+      }, 'warn');
+      return;
+    }
+    const startedAt = Date.now();
+    widgetLog('release:start', {
+      checkoutId: shortId(checkoutIdValue),
+      hold: holdSummary(current.hold),
+      deliveryStepState: propsRef.current.deliveryStepState,
+      required: current.payload.required,
+      enabled: current.payload.enabled,
+      hasRefresh: typeof propsRef.current.onRefreshCheckout === 'function',
+      hasContinueControl: typeof propsRef.current.disableContinueButton === 'function',
+    });
     update({ status: 'saving', errorKey: null });
     try {
       const url = new URL('/api/reservations/release', APP_ORIGIN);
@@ -384,44 +500,51 @@ const DeliverySchedulerPicker = ({
           body: JSON.stringify({ checkoutId: checkoutIdValue, reservationId }),
         });
         const body: unknown = await response.json().catch(() => null);
+        widgetLog('release:response', { checkoutId: shortId(checkoutIdValue), status: response.status, ok: response.ok, ms: Date.now() - startedAt });
         if (!response.ok) {
           const code =
             body && typeof body === 'object' && 'error' in body
               ? String((body as { error?: { code?: unknown } }).error?.code ?? 'INTERNAL')
               : 'INTERNAL';
-          throw new WidgetApiError(code, response.status);
+          const requestId = body && typeof body === 'object' && 'requestId' in body
+            ? String((body as { requestId?: unknown }).requestId ?? '') || undefined
+            : undefined;
+          throw new WidgetApiError(code, response.status, requestId);
         }
-        widgetLog('release:success', { checkoutId: shortId(checkoutIdValue), reservationId });
+        const released = body && typeof body === 'object' && 'hold' in body ? (body as { hold?: PublicHold }).hold : null;
+        widgetLog('release:released', { checkoutId: shortId(checkoutIdValue), reservationId, serverHold: holdSummary(released) });
       } catch (error) {
         if (error instanceof WidgetApiError) throw error;
         throw new WidgetApiError(controller.signal.aborted ? 'TIMEOUT' : 'NETWORK', 0);
       } finally {
         window.clearTimeout(timer);
       }
-      // Release the Continue button lock immediately, then make Wix re-run the
-      // schedule validator: checkout keeps its last (passing) validation result
-      // until it is refreshed, so without this the button stays enabled.
-      try {
-        const continueControl = propsRef.current.disableContinueButton;
-        if (typeof continueControl === 'function') continueControl(current.payload.required || current.payload.enabled);
-      } catch (error) {
-        console.error('Delivery Scheduler: continue-button control failed', error);
-      }
-      try {
-        const refresh = propsRef.current.onRefreshCheckout;
-        if (typeof refresh === 'function') await (refresh as () => unknown)();
-      } catch (error) {
-        console.error('Delivery Scheduler: checkout refresh failed', error);
-      }
+      // Drop the selection locally before anything else. The checkout refresh
+      // below makes Wix push a new checkoutUpdatedDate, which can start a
+      // selection-preserving reload; if the released date were still in state
+      // that reload would restore it (and re-enable Continue). Clearing it also
+      // re-locks Continue immediately via the continue-button effect.
+      update({ hold: null, selectedDate: null, focusedDate: null });
+      widgetLog('release:local-cleared', { checkoutId: shortId(checkoutIdValue), reservationId });
+      // Make Wix re-run the schedule validator: checkout keeps its last
+      // (passing) validation result until it is refreshed.
+      await refreshCheckoutLogged(propsRef.current.onRefreshCheckout, 'release', checkoutIdValue);
       announce(current.payload.messages['selection.removed']);
       await load(current.method, undefined, false);
+      widgetLog('release:success', {
+        checkoutId: shortId(checkoutIdValue),
+        reservationId,
+        holdAfterReload: holdSummary(vmRef.current?.hold),
+        ms: Date.now() - startedAt,
+      });
     } catch (error) {
       const code = error instanceof WidgetApiError ? error.code : 'INTERNAL';
       widgetLog('release:error', {
         checkoutId: shortId(checkoutIdValue),
         reservationId,
-        error: error instanceof Error ? error.message : String(error),
-      });
+        ms: Date.now() - startedAt,
+        ...describeError(error),
+      }, 'error');
       update({ status: 'ready', errorKey: ERROR_KEYS[code] ?? 'error.generic' });
     }
   }, [announce, load, update]);
@@ -465,6 +588,14 @@ const DeliverySchedulerPicker = ({
       const target = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-action]');
       if (!target || target.getAttribute('aria-disabled') === 'true') return;
       const current = vmRef.current;
+      widgetLog('ui:action', {
+        action: target.dataset.action ?? null,
+        date: target.dataset.date ?? null,
+        slot: target.dataset.slot ?? null,
+        method: target.dataset.method ?? null,
+        status: current?.status ?? null,
+        ignored: current?.status === 'saving',
+      });
       if (current?.status === 'saving') return;
       switch (target.dataset.action) {
         case 'retry':
@@ -539,6 +670,23 @@ const DeliverySchedulerPicker = ({
   );
 
   useEffect(() => {
+    widgetLog('props', {
+      checkoutId: checkoutId ? shortId(checkoutId) : null,
+      checkoutUpdatedDate: checkoutUpdatedDate || null,
+      deliveryStepState,
+      hasSlotBrand: isBrand(slotBrand),
+      onRefreshCheckout: typeof onRefreshCheckout,
+      disableContinueButton: typeof disableContinueButton,
+      appOrigin: APP_ORIGIN,
+    });
+  }, [checkoutId, checkoutUpdatedDate, deliveryStepState, slotBrand, onRefreshCheckout, disableContinueButton]);
+
+  useEffect(() => {
+    widgetLog('mounted', { userAgent: navigator.userAgent, online: navigator.onLine });
+    return () => widgetLog('unmounted');
+  }, []);
+
+  useEffect(() => {
     // Wix can reuse the same plugin element for a different checkout. Clear
     // the previous checkout's hold and calendar before starting the new load.
     loadSeqRef.current += 1;
@@ -582,16 +730,28 @@ const DeliverySchedulerPicker = ({
   useEffect(() => {
     if (!checkoutUpdatedDate || checkoutUpdatedDate === lastUpdatedDateRef.current) return;
     const first = lastUpdatedDateRef.current === '';
+    const previousDate = lastUpdatedDateRef.current;
     lastUpdatedDateRef.current = checkoutUpdatedDate;
     const current = vmRef.current;
-    if (!first && current && current.status !== 'saving') void load(current.method);
+    const willReload = !first && !!current && current.status !== 'saving';
+    widgetLog('checkout-updated', {
+      previous: previousDate || null,
+      next: checkoutUpdatedDate,
+      first,
+      status: current?.status ?? null,
+      hold: holdSummary(current?.hold),
+      willReload,
+    });
+    if (willReload && current) void load(current.method);
   }, [checkoutUpdatedDate, load]);
 
   useEffect(() => {
     const onOnline = () => {
+      widgetLog('network:online');
       if (vmRef.current) void load(vmRef.current.method);
     };
     const onOffline = () => {
+      widgetLog('network:offline', {}, 'warn');
       if (vmRef.current) update({ status: 'offline' });
     };
     window.addEventListener('online', onOnline);
@@ -606,25 +766,48 @@ const DeliverySchedulerPicker = ({
     // Keep checkout blocked while a required scheduler is loading. Enabling
     // Continue before availability/hold resolution would allow an order to
     // bypass the required schedule.
+    // Only a reservation counts as a choice: a highlighted date with no time
+    // reserved (or a just-released one) must keep Continue locked.
     const blocked =
       !!checkoutId &&
-      (!vm ||
-        (vm.payload.enabled && !vm.selectedDate) ||
-        (vm.payload.required && !vm.hold));
+      (!vm || ((vm.payload.enabled || vm.payload.required) && !vm.hold));
+    const reason = !checkoutId
+      ? 'no-checkout'
+      : !vm
+        ? 'loading'
+        : !(vm.payload.enabled || vm.payload.required)
+          ? 'scheduler-not-needed'
+          : vm.hold
+            ? 'has-hold'
+            : 'no-hold';
+    const fields = {
+      checkoutId: checkoutId ? shortId(checkoutId) : null,
+      disabled: blocked,
+      reason,
+      deliveryStepState,
+      hold: holdSummary(vm?.hold),
+      enabled: vm?.payload.enabled ?? null,
+      required: vm?.payload.required ?? null,
+    };
     try {
       const continueControl = propsRef.current.disableContinueButton;
       if (typeof continueControl === 'function') {
-        continueControl(blocked);
-        widgetLog('continue-button', {
-          checkoutId: shortId(checkoutId),
-          disabled: blocked,
-          functionArity: continueControl.length,
-        });
+        const result: unknown = (continueControl as (disabled: boolean) => unknown)(blocked);
+        widgetLog('continue-button', { ...fields, functionArity: continueControl.length, returned: result === undefined ? 'undefined' : typeof result });
+        if (result && typeof (result as Promise<unknown>).then === 'function') {
+          (result as Promise<unknown>).then(
+            () => widgetLog('continue-button:settled', { disabled: blocked }),
+            (error: unknown) => widgetLog('continue-button:rejected', { disabled: blocked, ...describeError(error) }, 'error'),
+          );
+        }
+      } else {
+        widgetLog('continue-button:unavailable', { ...fields, propType: typeof continueControl }, 'warn');
       }
     } catch (error) {
+      widgetLog('continue-button:failed', { ...fields, ...describeError(error) }, 'error');
       console.error('Delivery Scheduler: continue-button control failed', error);
     }
-  }, [checkoutId, disableContinueButton, vm]);
+  }, [checkoutId, deliveryStepState, disableContinueButton, vm]);
 
   useEffect(() => {
     const selector = focusAfterRenderRef.current;

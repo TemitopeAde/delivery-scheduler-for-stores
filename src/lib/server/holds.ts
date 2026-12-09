@@ -236,13 +236,17 @@ export async function currentHold(checkoutId: string, now = new Date()): Promise
   return active ? toPublicHold(active) : null;
 }
 
-/** Ensures a reservation still owns its capacity, re-claiming seats if its hold lapsed. */
+/**
+ * Ensures a reservation still owns *active* capacity, re-claiming seats if its
+ * hold lapsed (a lapsed lock could be taken over between this check and
+ * confirmLocks, so it is re-claimed through claimSeat's exclusive path).
+ */
 export async function ensureCapacity(
   r: Reservation,
   settings: Settings,
   now: Date,
 ): Promise<string[] | null> {
-  if (r.lockIds.length > 0 && (await ownsAllLocks(wixDataLockStore, r.lockIds, r.reservationId))) {
+  if (r.lockIds.length > 0 && (await ownsAllLocks(wixDataLockStore, r.lockIds, r.reservationId, now))) {
     return r.lockIds;
   }
   return claimCapacity(settings, r.fulfilmentMethod, r.localDate, r.slotId, r.reservationId, null, now);

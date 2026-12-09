@@ -187,17 +187,50 @@ function renderHeader(vm: ViewModel): string {
     ${m['widget.helper'] ? `<p class="ds-muted">${e(m['widget.helper'])}</p>` : ''}`;
 }
 
+const ICON_CLOCK = svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', 14);
+const ICON_PIN = svg('<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/>', 14);
+const ICON_TRUCK = svg('<path d="M3 6h11v10H3zM14 9h4l3 3v4h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>', 14);
+
+/** Locale-aware parts of a calendar date (YYYY-MM-DD), independent of the viewer's zone. */
+function dateParts(localDate: string, locale: string) {
+  const at = new Date(`${localDate}T12:00:00Z`);
+  const fmt = (options: Intl.DateTimeFormatOptions) => {
+    try {
+      return new Intl.DateTimeFormat(locale, { timeZone: 'UTC', ...options }).format(at);
+    } catch {
+      return new Intl.DateTimeFormat('en', { timeZone: 'UTC', ...options }).format(at);
+    }
+  };
+  return {
+    month: fmt({ month: 'short' }).replace('.', ''),
+    day: fmt({ day: 'numeric' }),
+    long: fmt({ weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }),
+  };
+}
+
 function renderSummary(vm: ViewModel, hold: PublicHold, showChange: boolean): string {
   const m = vm.payload.messages;
   const removing = vm.status === 'saving';
-  const eyebrow = m[`method.${hold.method}` as MessageKey] ?? '';
-  return `<div class="ds-summary"><span class="ds-summary-copy"><span class="ds-badge" aria-hidden="true">${ICON_CALENDAR}<span class="ds-badge-check">${ICON_CHECK}</span></span><span class="ds-summary-text">${
-    eyebrow ? `<span class="ds-eyebrow">${e(eyebrow)}</span>` : ''
-  }<span class="ds-summary-main">${e(holdTimeText(vm, hold))}</span></span></span><span class="ds-row">${
-    showChange ? `<button type="button" class="ds-btn ds-btn-sm" data-action="change" aria-haspopup="dialog">${e(m['selection.change'])}</button>` : ''
-  }<button type="button" class="ds-btn ds-icon ds-ghost" data-action="remove" aria-label="${e(m['selection.remove'])}" title="${e(m['selection.remove'])}" aria-disabled="${removing}" aria-busy="${removing}">${
-    removing ? '<span class="ds-spinner" aria-hidden="true"></span>' : ICON_CLOSE
-  }</button></span></div>`;
+  const parts = dateParts(hold.localDate, vm.payload.locale);
+  const methodLabel = m[`method.${hold.method}` as MessageKey] ?? '';
+  const timed = hold.slotId !== 'day' && hold.slotStartUtc && hold.slotEndUtc;
+  const time = timed
+    ? vm.payload.availability?.days.find((d) => d.date === hold.localDate)?.slots.find((s) => s.slotId === hold.slotId)?.label ??
+      formatTimeRange(hold.slotStartUtc!, hold.slotEndUtc!, hold.timezone, vm.payload.locale, vm.payload.hourCycle)
+    : m['slot.allDay'];
+  return `<div class="ds-summary" role="group" aria-label="${e(holdTimeText(vm, hold))}">
+    <span class="ds-date-tile" aria-hidden="true"><span class="ds-date-tile-month">${e(parts.month)}</span><span class="ds-date-tile-day">${e(parts.day)}</span></span>
+    <span class="ds-summary-text">
+      ${methodLabel ? `<span class="ds-chip">${hold.method === 'pickup' ? ICON_PIN : ICON_TRUCK}${e(methodLabel)}</span>` : ''}
+      <span class="ds-summary-main">${e(parts.long)}</span>
+      <span class="ds-summary-time">${ICON_CLOCK}<span>${e(time)}</span></span>
+    </span>
+    <span class="ds-summary-actions">${
+      showChange ? `<button type="button" class="ds-btn ds-btn-sm" data-action="change" aria-haspopup="dialog">${e(m['selection.change'])}</button>` : ''
+    }<button type="button" class="ds-btn ds-icon ds-ghost ds-remove" data-action="remove" aria-label="${e(m['selection.remove'])}" title="${e(m['selection.remove'])}" aria-disabled="${removing}" aria-busy="${removing}">${
+      removing ? '<span class="ds-spinner" aria-hidden="true"></span>' : ICON_CLOSE
+    }</button></span>
+  </div>`;
 }
 
 export function renderWidget(vm: ViewModel, launcher = false): string {
